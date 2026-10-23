@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "outDir": ".ts-node-out"
+  },
+  "ts-node": {
+    "require": ["dotenv/config"]
+  },
+  "include": ["prisma/seed.ts", "lib/**/*.ts"]
+}

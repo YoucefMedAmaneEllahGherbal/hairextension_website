@@ -1,0 +1,140 @@
+// This is your Prisma schema file.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────
+// CATALOGUE
+// ─────────────────────────────────────────────────────────────────
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    // e.g. "Extensions Clip-in"
+  slug      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String
+  categoryId  String
+  category    Category         @relation(fields: [categoryId], references: [id])
+  images      ProductImage[]
+  variants    ProductVariant[]
+  featured    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String   @default("")
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model ProductVariant {
+  id           String      @id @default(cuid())
+  productId    String
+  product      Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  length       String?     // e.g. "40 cm", "50 cm", "60 cm"
+  color        String?     // e.g. "Noir naturel", "Châtain"
+  priceInCents Int         // stored as integer centimes (e.g. 4990 = 49,90 €)
+  stock        Int         @default(0)
+  orderItems   OrderItem[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────────
+// ORDERS
+// ─────────────────────────────────────────────────────────────────
+
+enum OrderStatus {
+  EN_ATTENTE_PAIEMENT
+  PAYEE
+  EN_PREPARATION
+  EXPEDIEE
+  LIVREE
+  ANNULEE
+}
+
+model Order {
+  id                    String      @id @default(cuid())
+  orderNumber           String      @unique // human-readable, e.g. "HS-2024-0001"
+  status                OrderStatus @default(EN_ATTENTE_PAIEMENT)
+
+  // Customer info (snapshot at time of order)
+  firstName             String
+  lastName              String
+  email                 String
+  phone                 String
+
+  // Shipping address
+  address               String
+  addressLine2          String?
+  postalCode            String
+  city                  String
+  country               String      @default("France")
+
+  // Optional note
+  note                  String?
+
+  // Pricing snapshot (all in centimes)
+  subtotalInCents       Int
+  shippingInCents       Int         @default(0)
+  totalInCents          Int
+
+  // Stripe
+  stripeSessionId       String?     @unique
+  stripePaymentIntentId String?     @unique
+
+  // Fulfillment
+  trackingNumber        String?
+
+  items                 OrderItem[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+}
+
+model OrderItem {
+  id           String         @id @default(cuid())
+  orderId      String
+  order        Order          @relation(fields: [orderId], references: [id])
+  variantId    String
+  variant      ProductVariant @relation(fields: [variantId], references: [id])
+
+  // Snapshots at time of order
+  productName  String
+  variantLabel String         // e.g. "50 cm – Noir naturel"
+  priceInCents Int
+  quantity     Int
+
+  createdAt    DateTime       @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────────
+// ADMIN
+// ─────────────────────────────────────────────────────────────────
+
+model AdminUser {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // bcrypt hash of password
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
