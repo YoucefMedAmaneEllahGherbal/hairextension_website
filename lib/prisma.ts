@@ -7,11 +7,17 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 function createPrismaClient(): PrismaClient {
-  const connectionString =
-    process.env.DATABASE_URL ??
-    "postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable";
+  // Use the transaction pooler URL (port 6543, pgbouncer=true) at runtime.
+  // DIRECT_URL is only used by prisma.config.ts during migrations.
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL environment variable is not set.");
+  }
 
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 5,
+    ssl: { rejectUnauthorized: false },
+  });
   const adapter = new PrismaPg(pool);
 
   return new PrismaClient({

@@ -33,33 +33,36 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-### 4. Database Setup (PostgreSQL)
+### 4. Database Setup (Supabase PostgreSQL)
 
-You can run against a local PostgreSQL server, or against a managed database (Neon / Supabase).
+Configure your `.env` with your Supabase database credentials:
+- **`DATABASE_URL`**: Supabase transaction pooler (port 6543, with `?pgbouncer=true&sslmode=require`) used by the Next.js runtime.
+- **`DIRECT_URL`**: Supabase session pooler or direct connection (port 5432, `?sslmode=require`) used by Prisma CLI for migrations.
 
-#### Option A: Local Dev Server (Built-in)
-The repository includes a local embedded PostgreSQL server running on port `5432` with data persisted to `.pgdata/`:
-```bash
-# In a terminal:
-npm run db:server
-```
-
-#### Option B: Cloud PostgreSQL (Neon or Supabase)
-Set your `DATABASE_URL` in `.env`:
 ```env
-DATABASE_URL="postgresql://[user]:[password]@[endpoint].neon.tech/neondb?sslmode=require"
+DATABASE_URL="postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true&sslmode=require"
+DIRECT_URL="postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres?sslmode=require"
 ```
 
-### 5. Push Schema & Seed Database
+### 5. Run Migrations & Seed Database
 ```bash
-# Push schema to PostgreSQL
-npm run db:push
+# Run Prisma migrations to create tables on Supabase
+npx prisma migrate dev --name init
 
-# Seed with 10 sample products, variants and images
+# Seed database with sample products and admin user
 npm run db:seed
 ```
 
-### 6. Start Development Server
+### 6. Enable Row Level Security (RLS) on Supabase
+To ensure Supabase's public PostgREST API doesn't expose customer data or order details to anonymous requests:
+1. Open your **Supabase Dashboard** -> **SQL Editor**.
+2. Click **New query**.
+3. Copy and paste the contents of `prisma/enable-rls.sql`.
+4. Click **Run**.
+
+Prisma connects with the `postgres` role which bypasses RLS, so the web application operates without restriction while protecting sensitive customer data from the public API.
+
+### 7. Start Development Server
 ```bash
 npm run dev
 ```
@@ -90,10 +93,10 @@ hair-store/
 │   └── utils.ts              # Price & date formatters (fr-FR), slugify
 ├── prisma/
 │   ├── schema.prisma         # Prisma schema (Product, Variant, Category, Order, OrderItem)
-│   └── seed.ts               # Seed script with realistic catalog
+│   ├── seed.ts               # Seed script with realistic catalog
+│   └── enable-rls.sql        # Supabase RLS lockdown script
 ├── public/                   # Static assets & placeholder images
 └── scripts/
-    ├── pg-server.js          # Local PostgreSQL server daemon
     └── generate-placeholders.js # Script to generate product images
 ```
 
