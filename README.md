@@ -102,10 +102,44 @@ hair-store/
 
 ---
 
-## 💳 Testing Stripe Webhooks (Phase 3)
-```bash
-stripe listen --forward-to localhost:3000/api/webhooks/stripe
+## 💳 Testing Stripe Checkout & Webhook (Windows)
+
+### 1. Configure Stripe API Keys in `.env`
+Ensure your `.env` contains your Stripe test mode keys:
+```env
+STRIPE_SECRET_KEY="sk_test_..."
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="pk_test_..."
+STRIPE_WEBHOOK_SECRET="whsec_..."
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ```
+
+### 2. Install Stripe CLI on Windows
+You can install the Stripe CLI using Scoop, Chocolatey, or direct download:
+```powershell
+# Using Scoop:
+scoop bucket add stripe https://github.com/stripe/scoop-stripe-cli.git
+scoop install stripe
+
+# Or using Chocolatey:
+choco install stripe-cli
+```
+
+### 3. Log in to Stripe CLI
+```powershell
+stripe login
+```
+
+### 4. Listen & Forward Webhook Events
+Run the listener in a separate terminal:
+```powershell
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+The CLI will print your local webhook signing secret (e.g., `whsec_abc123...`). Copy this secret to `STRIPE_WEBHOOK_SECRET` in your `.env`.
+
+### 5. Stripe Test Payment Cards
+- **Successful Payment**: `4242 4242 4242 4242` (Expiry: any future date, CVC: any 3 digits)
+- **Declined Card**: `4000 0000 0000 0002` (Simulates card decline)
+- **3D Secure Authentication**: `4000 0000 0000 3155` (Triggers 3DS challenge)
 
 ---
 

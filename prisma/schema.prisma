@@ -98,9 +98,11 @@ model Order {
   shippingInCents       Int         @default(0)
   totalInCents          Int
 
-  // Stripe
+  // Stripe & Payment
   stripeSessionId       String?     @unique
   stripePaymentIntentId String?     @unique
+  paidAt                DateTime?
+  needsAttention        Boolean     @default(false)
 
   // Fulfillment
   trackingNumber        String?

@@ -37,25 +37,19 @@ export function formatDateTime(date: Date | string): string {
 
 /**
  * Generate a human-readable order number.
- * e.g. "HS-2024-00042"
+ * e.g. "HE-2026-000123"
  */
 export function generateOrderNumber(count: number): string {
   const year = new Date().getFullYear();
-  const padded = String(count).padStart(5, "0");
-  return `HS-${year}-${padded}`;
+  const padded = String(count).padStart(6, "0");
+  return `HE-${year}-${padded}`;
 }
 
-export const FREE_SHIPPING_THRESHOLD_CENTS = 15000; // 150,00 €
-export const STANDARD_SHIPPING_CENTS = 490; // 4,90 €
-
-/**
- * Compute shipping cost in cents.
- * Free above 150,00 €.
- */
-export function getShippingCostInCents(subtotalInCents: number): number {
-  if (subtotalInCents <= 0) return 0;
-  return subtotalInCents >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : STANDARD_SHIPPING_CENTS;
-}
+export {
+  FREE_SHIPPING_THRESHOLD_CENTS,
+  STANDARD_SHIPPING_CENTS,
+  calculateShippingInCents as getShippingCostInCents,
+} from "./shipping";
 
 /**
  * Slugify a string for URLs.
