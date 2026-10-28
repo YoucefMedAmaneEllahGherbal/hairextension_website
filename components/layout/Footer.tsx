@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shopConfig } from "@/lib/shop-config";
 
 const footerLinks = {
   boutique: [
@@ -85,13 +86,13 @@ export default function Footer() {
           {/* Brand */}
           <div className="md:col-span-1">
             <div className="font-heading text-2xl font-bold text-gold mb-3">
-              Luxe Hair
+              {shopConfig.name}
               <span className="block text-xs text-cream/60 tracking-[0.2em] uppercase font-body font-normal mt-0.5">
-                Paris
+                {shopConfig.address.city}
               </span>
             </div>
             <p className="text-sm text-cream/70 leading-relaxed">
-              Extensions et perruques en cheveux naturels 100&nbsp;% remy. La qualité premium au service de votre beauté.
+              {shopConfig.tagline}
             </p>
             <div className="flex gap-3 mt-5">
               <a
@@ -182,7 +183,7 @@ export default function Footer() {
       <div className="border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="text-xs text-cream/50">
-            © 2026 Luxe Hair Paris. Tous droits réservés.
+            © 2026 {shopConfig.name}. Tous droits réservés.
           </p>
           <p className="text-xs text-cream/50">
             Paiement sécurisé par{" "}

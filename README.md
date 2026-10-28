@@ -143,6 +143,59 @@ The CLI will print your local webhook signing secret (e.g., `whsec_abc123...`). 
 
 ---
 
+## ✉️ Transactional Emails & PDF Receipts (Phase 4)
+
+Transactional emails are powered by **Resend** and include an attached **PDF receipt** generated server-side with `pdf-lib`.
+
+### 1. Configure Resend in `.env`
+Add your API key and email addresses:
+```env
+RESEND_API_KEY="re_..."
+EMAIL_FROM="Luxe Hair <onboarding@resend.dev>"
+SHOP_OWNER_EMAIL="proprietaire@votreboutique.fr"
+SHOP_NAME="Luxe Hair Paris"
+SHOP_CONTACT_EMAIL="contact@luxe-hair.fr"
+```
+
+### 2. Local Testing with Resend Sandbox
+- By default, unverified accounts can use `EMAIL_FROM="Luxe Hair <onboarding@resend.dev>"`.
+- **Sandbox Limitation**: Resend only sends emails to the verified email address associated with your Resend account.
+- If `RESEND_API_KEY` is omitted or invalid during development, the order flow will **not** crash or fail: the payment is confirmed, stock is updated, and an informative log message is output to the console.
+
+### 3. Visual Email & PDF Preview Tool (Dev Only)
+A dedicated preview dashboard is available in development mode at:
+```
+http://localhost:3000/api/dev/email-preview
+```
+From this interface, you can:
+- Preview the **Customer Confirmation Email** HTML with French vouvoiement, order summary, and shipping address.
+- Preview the **Store Owner Notification Email** HTML with full customer contact information and order notes.
+- Toggle the **Stock Alert Banner** (`needsAttention = true`) in the owner notification email.
+- Download and inspect the **PDF Receipt** (`Recu-HE-XXXX.pdf`) formatted for A4 with the brand palette, itemized table, and VAT breakdown.
+
+*(This route returns HTTP 404 in production mode `NODE_ENV=production`.)*
+
+### 4. Production Domain Verification (DNS)
+To send emails to your actual customers in production:
+1. Log in to [Resend Dashboard](https://resend.com) -> **Domains** -> **Add Domain**.
+2. Add your custom domain (e.g., `luxe-hair.fr`).
+3. Configure the provided DNS records in your domain registrar / DNS provider:
+   - **DKIM**: TXT record (`resend._domainkey`) for cryptographic email signing.
+   - **SPF**: TXT record pointing to `include:amazonses.com` (or Resend's designated SPF record).
+   - **DMARC**: TXT record `_dmarc.yourdomain.com` with `v=DMARC1; p=none;` (or `p=quarantine`).
+   - **MX**: MX record for inbound routing if configured.
+4. Once verified (green status in Resend), update `EMAIL_FROM` in your production environment variables (e.g. `Luxe Hair <commandes@luxe-hair.fr>`).
+
+---
+
+## 🛡️ Order Processing & Concurrency Hardening
+- **Race-Safe Order Numbers**: Order numbers (e.g. `HE-1042`) are generated atomically from a dedicated PostgreSQL sequence (`order_number_seq`), with an automated retry loop on unique constraint collisions.
+- **Idempotent Payment Confirmation**: `markOrderPaid` handles payment confirmation atomically within a database transaction. Whether the Stripe webhook or the customer's browser lands on `/commande/succes` first, the transition to `PAYEE` is executed exactly once.
+- **Safe Stock Decrements**: Inventory decrements use conditional bounds `Math.max(0, Math.min(variant.stock, quantity))`, ensuring stock can never drop below zero. If an item has insufficient stock due to high demand, the order is marked `PAYEE` and flagged with `needsAttention = true` so the store owner can promptly resolve inventory.
+- **Single Email Dispatch**: The `emailsSentAt` timestamp guarantees that confirmation emails and PDF receipts are dispatched exactly once per order.
+
+---
+
 ## 🌐 Deployment on Vercel
 1. Push your repository to GitHub.
 2. Import the project in Vercel.

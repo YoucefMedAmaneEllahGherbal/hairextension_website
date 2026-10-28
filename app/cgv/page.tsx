@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { shopConfig } from "@/lib/shop-config";
 
 export const metadata: Metadata = {
-  title: "Conditions Générales de Vente (CGV) | Luxe Hair Paris",
-  description: "Consultez les conditions générales de vente de Luxe Hair Paris.",
+  title: `Conditions Générales de Vente (CGV) | ${shopConfig.name}`,
+  description: `Consultez les conditions générales de vente de ${shopConfig.name}.`,
 };
 
 export default function CGVPage() {
@@ -35,9 +36,9 @@ export default function CGVPage() {
         </div>
 
         <section className="space-y-3 text-sm text-charcoal leading-relaxed">
-          <h2 className="font-heading text-lg font-bold text-brown">Article 1 – Objet</h2>
+          <h2 className="font-heading text-lg font-bold text-brown">Article 1 – Objet et Mentions légales</h2>
           <p>
-            Les présentes Conditions Générales de Vente (ci-après &laquo; CGV &raquo;) régissent les relations contractuelles entre la boutique en ligne <strong>Luxe Hair Paris</strong> et toute personne physique ou morale effectuant un achat sur le site internet.
+            Les présentes Conditions Générales de Vente (ci-après &laquo; CGV &raquo;) régissent les relations contractuelles entre la société exploitant le site <strong>{shopConfig.name}</strong> ({shopConfig.legalForm}, SIRET : {shopConfig.siret}, {shopConfig.rcs}, siège social sis {shopConfig.address.street}, {shopConfig.address.postalCode} {shopConfig.address.city}, {shopConfig.address.country}) et toute personne physique ou morale effectuant un achat sur le site internet.
           </p>
         </section>
 
@@ -65,7 +66,7 @@ export default function CGVPage() {
         <section className="space-y-3 text-sm text-charcoal leading-relaxed">
           <h2 className="font-heading text-lg font-bold text-brown">Article 5 – Service Client</h2>
           <p>
-            Pour toute question relative à votre commande ou à nos produits, notre service client est joignable par courrier électronique à l&apos;adresse suivante : <strong>contact@luxe-hair.fr</strong>.
+            Pour toute question relative à votre commande ou à nos produits, notre service client est joignable par courrier électronique à l&apos;adresse suivante : <strong>{shopConfig.contactEmail}</strong> ou par téléphone au <strong>{shopConfig.supportPhone}</strong>.
           </p>
         </section>
       </div>

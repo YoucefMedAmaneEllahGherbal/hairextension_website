@@ -103,6 +103,7 @@ model Order {
   stripePaymentIntentId String?     @unique
   paidAt                DateTime?
   needsAttention        Boolean     @default(false)
+  emailsSentAt          DateTime?
 
   // Fulfillment
   trackingNumber        String?

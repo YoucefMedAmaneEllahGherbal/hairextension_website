@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { checkoutPayloadSchema } from "@/lib/validations/checkout";
 import { calculateShippingInCents } from "@/lib/shipping";
-import { generateOrderNumber } from "@/lib/utils";
+import { getNextOrderNumber } from "@/lib/order-number";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { OrderStatus } from "@prisma/client";
+import { Order, OrderStatus } from "@prisma/client";
 
 export async function POST(req: NextRequest) {
   try {
@@ -104,41 +104,59 @@ export async function POST(req: NextRequest) {
     const shippingInCents = calculateShippingInCents(subtotalInCents);
     const totalInCents = subtotalInCents + shippingInCents;
 
-    // 5. Generate human-friendly order number (e.g. HE-2026-000123)
-    const orderCount = await prisma.order.count();
-    const orderNumber = generateOrderNumber(orderCount + 1);
+    // 5. Create Order and OrderItems with race-safe order number & retry on collision
+    let order: Order | null = null;
+    let attempts = 0;
+    const maxOrderAttempts = 3;
 
-    // 6. Create Order and OrderItems in database transaction
-    const order = await prisma.$transaction(async (tx) => {
-      return tx.order.create({
-        data: {
-          orderNumber,
-          status: OrderStatus.EN_ATTENTE_PAIEMENT,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phone: data.phone,
-          address: data.address,
-          addressLine2: data.addressLine2 || null,
-          postalCode: data.postalCode,
-          city: data.city,
-          country: data.country || "France",
-          note: data.note || null,
-          subtotalInCents,
-          shippingInCents,
-          totalInCents,
-          items: {
-            create: itemsWithDetails.map((item) => ({
-              variantId: item.variant.id,
-              productName: item.variant.product.name,
-              variantLabel: item.variantLabel,
-              priceInCents: item.unitPriceInCents,
-              quantity: item.quantity,
-            })),
-          },
-        },
-      });
-    });
+    while (!order && attempts < maxOrderAttempts) {
+      attempts++;
+      const orderNumber = await getNextOrderNumber();
+
+      try {
+        order = await prisma.$transaction(async (tx) => {
+          return tx.order.create({
+            data: {
+              orderNumber,
+              status: OrderStatus.EN_ATTENTE_PAIEMENT,
+              firstName: data.firstName,
+              lastName: data.lastName,
+              email: data.email,
+              phone: data.phone,
+              address: data.address,
+              addressLine2: data.addressLine2 || null,
+              postalCode: data.postalCode,
+              city: data.city,
+              country: data.country || "France",
+              note: data.note || null,
+              subtotalInCents,
+              shippingInCents,
+              totalInCents,
+              items: {
+                create: itemsWithDetails.map((item) => ({
+                  variantId: item.variant.id,
+                  productName: item.variant.product.name,
+                  variantLabel: item.variantLabel,
+                  priceInCents: item.unitPriceInCents,
+                  quantity: item.quantity,
+                })),
+              },
+            },
+          });
+        });
+      } catch (createErr: unknown) {
+        const prismaErr = createErr as { code?: string };
+        if (prismaErr.code === "P2002" && attempts < maxOrderAttempts) {
+          console.warn(`[CHECKOUT] Order number collision on ${orderNumber}, retrying... (attempt ${attempts})`);
+          continue;
+        }
+        throw createErr;
+      }
+    }
+
+    if (!order) {
+      throw new Error("Impossible de générer un numéro de commande unique.");
+    }
 
     // 7. Create Stripe Checkout Session
     const rawSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";

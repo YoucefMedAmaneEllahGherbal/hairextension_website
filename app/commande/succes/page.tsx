@@ -6,7 +6,7 @@ import { stripe } from "@/lib/stripe";
 import { formatPrice, formatDateTime } from "@/lib/utils";
 import ClearCartOnSuccess from "@/components/checkout/ClearCartOnSuccess";
 import OrderStatusPoller from "@/components/checkout/OrderStatusPoller";
-import { confirmOrderPayment } from "@/lib/order-service";
+import { markOrderPaid } from "@/lib/orders/markOrderPaid";
 
 export const metadata: Metadata = {
   title: "Commande confirmée | Luxe Hair Paris",
@@ -45,13 +45,16 @@ async function OrderSuccessContent({
   if (order && order.status === "EN_ATTENTE_PAIEMENT" && sessionId) {
     try {
       const stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
-      if (stripeSession.payment_status === "paid") {
+      if (
+        stripeSession.payment_status === "paid" &&
+        stripeSession.metadata?.orderId === order.id
+      ) {
         const paymentIntentId =
           typeof stripeSession.payment_intent === "string"
             ? stripeSession.payment_intent
             : null;
 
-        const confirmed = await confirmOrderPayment({
+        const confirmed = await markOrderPaid({
           orderId: order.id,
           paymentIntentId,
         });
@@ -75,7 +78,7 @@ async function OrderSuccessContent({
       {/* Clear the client Zustand cart on successful page load */}
       <ClearCartOnSuccess />
 
-      {/* Auto-revalidation poller if still pending settlement */}
+      {/* Auto-revalidation poller if still pending settlement (max ~30s) */}
       {order && <OrderStatusPoller currentStatus={order.status} />}
 
       {/* Success Icon */}
@@ -94,7 +97,7 @@ async function OrderSuccessContent({
         <>
           <p className="text-sm text-charcoal max-w-lg mx-auto mb-6 leading-relaxed">
             Votre commande <span className="font-mono font-bold text-brown">{order.orderNumber}</span> a bien été prise en compte.
-            Un email récapitulatif a été transmis à <strong className="text-brown">{order.email}</strong>.
+            Un email récapitulatif avec votre reçu PDF a été transmis à <strong className="text-brown">{order.email}</strong>.
           </p>
 
           <div
@@ -191,7 +194,7 @@ async function OrderSuccessContent({
             Votre transaction a été enregistrée avec succès. Si les informations détaillées n&apos;apparaissent pas immédiatement, votre commande est en cours de synchronisation par nos serveurs.
           </p>
           <p className="text-muted">
-            Un e-mail vous sera adressé dès la confirmation de votre colis par nos équipes.
+            Un e-mail de confirmation avec votre reçu officiel vous a été adressé.
           </p>
         </div>
       )}

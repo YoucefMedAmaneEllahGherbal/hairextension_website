@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { cancelPendingOrder } from "@/lib/order-service";
+import { cancelPendingOrder } from "@/lib/orders/markOrderPaid";
 
 export const metadata: Metadata = {
   title: "Paiement non finalisé | Luxe Hair Paris",

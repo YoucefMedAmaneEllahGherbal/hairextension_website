@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
-import { confirmOrderPayment, cancelPendingOrder } from "@/lib/order-service";
+import { markOrderPaid, cancelPendingOrder } from "@/lib/orders/markOrderPaid";
 
 export async function POST(req: NextRequest) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
   const signature = headerList.get("stripe-signature");
 
   if (!signature) {
+    console.warn("[STRIPE WEBHOOK] Request rejected: missing stripe-signature header.");
     return NextResponse.json(
       { error: "Signature Stripe manquante" },
       { status: 400 }
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  console.log(`[STRIPE WEBHOOK] Event received: ${event.type} (id: ${event.id})`);
+
   try {
     switch (event.type) {
       case "checkout.session.completed": {
@@ -52,7 +55,9 @@ export async function POST(req: NextRequest) {
           )?.id;
 
         if (!orderId) {
-          console.warn(`[STRIPE WEBHOOK] Order not found for session ${session.id}`);
+          console.warn(
+            `[STRIPE WEBHOOK] [${event.type}] Result: Order not found for session ${session.id}`
+          );
           return NextResponse.json({ received: true });
         }
 
@@ -63,13 +68,17 @@ export async function POST(req: NextRequest) {
               ? session.payment_intent
               : null;
 
-          await confirmOrderPayment({
+          const order = await markOrderPaid({
             orderId,
             paymentIntentId,
           });
+
+          console.log(
+            `[STRIPE WEBHOOK] [${event.type}] Result: Order ${order?.orderNumber || orderId} confirmed as PAYEE.`
+          );
         } else {
           console.log(
-            `[STRIPE WEBHOOK] Checkout session ${session.id} completed with payment_status "${session.payment_status}". Pending final settlement.`
+            `[STRIPE WEBHOOK] [${event.type}] Result: Session ${session.id} payment_status is "${session.payment_status}". Order ${orderId} remains in pending state.`
           );
         }
         break;
@@ -92,12 +101,13 @@ export async function POST(req: NextRequest) {
               ? session.payment_intent
               : null;
 
-          await confirmOrderPayment({
+          const order = await markOrderPaid({
             orderId,
             paymentIntentId,
           });
+
           console.log(
-            `[STRIPE WEBHOOK] Async payment succeeded for order ${orderId}`
+            `[STRIPE WEBHOOK] [${event.type}] Result: Async payment succeeded. Order ${order?.orderNumber || orderId} confirmed as PAYEE.`
           );
         }
         break;
@@ -115,9 +125,9 @@ export async function POST(req: NextRequest) {
           )?.id;
 
         if (orderId) {
-          await cancelPendingOrder(orderId);
+          const order = await cancelPendingOrder(orderId);
           console.log(
-            `[STRIPE WEBHOOK] Async payment failed for order ${orderId}. Marked as ANNULEE.`
+            `[STRIPE WEBHOOK] [${event.type}] Result: Async payment failed. Order ${order?.orderNumber || orderId} marked as ANNULEE.`
           );
         }
         break;
@@ -135,9 +145,9 @@ export async function POST(req: NextRequest) {
           )?.id;
 
         if (orderId) {
-          await cancelPendingOrder(orderId);
+          const order = await cancelPendingOrder(orderId);
           console.log(
-            `[STRIPE WEBHOOK] Session expired. Order ${orderId} marked as ANNULEE.`
+            `[STRIPE WEBHOOK] [${event.type}] Result: Session expired. Order ${order?.orderNumber || orderId} marked as ANNULEE.`
           );
         }
         break;
@@ -150,34 +160,20 @@ export async function POST(req: NextRequest) {
           paymentIntent.last_payment_error?.message || "Paiement échoué";
 
         console.log(
-          `[STRIPE WEBHOOK] Payment failed for PaymentIntent ${paymentIntent.id}: ${failureReason}`
+          `[STRIPE WEBHOOK] [${event.type}] Result: Payment failed on PaymentIntent ${paymentIntent.id} (Order: ${orderId || "unknown"}): ${failureReason}. Keeping order pending retry.`
         );
-
-        if (orderId) {
-          // If the order has not been paid via another attempt, we log/keep pending or track
-          const order = await prisma.order.findUnique({
-            where: { id: orderId },
-            select: { status: true },
-          });
-
-          if (order && order.status === "EN_ATTENTE_PAIEMENT") {
-            console.log(
-              `[STRIPE WEBHOOK] Order ${orderId} remains pending retry or cancellation.`
-            );
-          }
-        }
         break;
       }
 
       default:
-        // Quickly return 200 for other events
+        console.log(`[STRIPE WEBHOOK] [${event.type}] Result: Unhandled event acknowledged.`);
         break;
     }
 
     return NextResponse.json({ received: true });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error("[STRIPE WEBHOOK ERROR]", message);
+    console.error(`[STRIPE WEBHOOK ERROR] [${event.type}]:`, message);
     return NextResponse.json(
       { error: "Erreur interne lors du traitement du webhook" },
       { status: 500 }
