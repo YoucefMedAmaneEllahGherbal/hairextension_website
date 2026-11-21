@@ -51,7 +51,10 @@ async function CatalogueContent({
   const maxPriceInCents = prixMax ? Number(prixMax) * 100 : undefined;
 
   // Build Prisma where clause
-  const where: Prisma.ProductWhereInput = {};
+  const where: Prisma.ProductWhereInput = {
+    active: true,
+    archived: false,
+  };
 
   if (categorie) {
     where.category = { slug: categorie };

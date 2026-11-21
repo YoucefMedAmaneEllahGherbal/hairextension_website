@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { shopConfig } from "@/lib/shop-config";
+import ManageCookiesButton from "./ManageCookiesButton";
 
 const footerLinks = {
   boutique: [
@@ -10,14 +11,13 @@ const footerLinks = {
   ],
   aide: [
     { href: "/contact", label: "Nous contacter" },
-    { href: "/livraison", label: "Livraison" },
-    { href: "/retours", label: "Retours & Remboursements" },
+    { href: "/livraison", label: "Livraison & Délais" },
+    { href: "/retours-remboursements", label: "Retours & Remboursements" },
   ],
   legal: [
     { href: "/mentions-legales", label: "Mentions légales" },
-    { href: "/cgv", label: "CGV" },
-    { href: "/confidentialite", label: "Politique de confidentialité" },
-    { href: "/cookies", label: "Cookies" },
+    { href: "/cgv", label: "Conditions Générales de Vente" },
+    { href: "/politique-de-confidentialite", label: "Politique de confidentialité" },
   ],
 };
 
@@ -174,6 +174,9 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <ManageCookiesButton />
+              </li>
             </ul>
           </div>
         </div>

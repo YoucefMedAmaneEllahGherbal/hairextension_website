@@ -98,7 +98,8 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className="pt-2 border-t border-border/60 flex items-baseline justify-between">
           <span className="text-xs text-muted uppercase tracking-wider">À partir de</span>
           <span className="font-bold text-base text-gold">
-            {formatPrice(lowestPrice)}
+            {formatPrice(lowestPrice)}{" "}
+            <span className="text-[10px] font-normal text-muted">TTC</span>
           </span>
         </div>
       </div>

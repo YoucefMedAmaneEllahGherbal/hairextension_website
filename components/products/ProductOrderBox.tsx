@@ -199,7 +199,7 @@ export default function ProductOrderBox({
           </div>
           {currentVariant && (
             <span className="text-xs text-muted">
-              Sous-total : {formatPrice(currentVariant.priceInCents * quantity)}
+              Sous-total : {formatPrice(currentVariant.priceInCents * quantity)} TTC
             </span>
           )}
         </div>

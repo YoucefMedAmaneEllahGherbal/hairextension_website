@@ -32,11 +32,12 @@ async function main() {
 
   await prisma.adminUser.upsert({
     where: { email: adminEmail },
-    update: { password: hashedPassword },
+    update: { password: hashedPassword, mustChangePassword: true },
     create: {
       email: adminEmail,
       password: hashedPassword,
       name: "Administrateur",
+      mustChangePassword: true,
     },
   });
 

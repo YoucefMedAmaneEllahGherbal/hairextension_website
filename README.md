@@ -196,6 +196,58 @@ To send emails to your actual customers in production:
 
 ---
 
+## 🔐 Admin Panel & Order Fulfillment (Phase 5)
+
+The administration interface is located at `/admin` and protected by custom JWT authentication (`jose`) in `httpOnly` secure cookies.
+
+### 1. Initial Setup & First Login
+1. Configure `AUTH_SECRET` in `.env`:
+   ```env
+   AUTH_SECRET="your-super-secret-auth-key-at-least-32-characters-long"
+   ```
+2. Seed the database to create the default administrator account:
+   ```bash
+   npm run db:seed
+   ```
+   Default credentials:
+   - **Email**: `admin@votreboutique.fr`
+   - **Password**: `changeme123`
+3. Navigate to [http://localhost:3000/admin/login](http://localhost:3000/admin/login).
+4. **Mandatory First Login Password Change**: The seed admin user has the `mustChangePassword` flag set to `true`. Upon logging in, you will be automatically redirected to `/admin/changer-mot-de-passe` to set a secure personal password (minimum 12 characters).
+
+### 2. Supabase Storage Setup (Product Images)
+Product images are uploaded and optimized server-side via `sharp` (converted to WebP, resized to max 1600px) and stored in Supabase Storage.
+
+1. Go to your **Supabase Dashboard** -> **Storage**.
+2. Click **New bucket**.
+3. Name the bucket **`products`**.
+4. Check **Public bucket** (so public catalog image URLs can be rendered by browsers).
+5. Add your Supabase credentials to `.env`:
+   ```env
+   SUPABASE_URL="https://[project-ref].supabase.co"
+   NEXT_PUBLIC_SUPABASE_URL="https://[project-ref].supabase.co"
+   SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOi..."
+   ```
+   *(The `SUPABASE_SERVICE_ROLE_KEY` is kept strictly server-side and never exposed to the client).*
+
+### 3. Order Fulfillment Workflow
+- **Order Listing** (`/admin/commandes`): By default displays active orders (`PAYEE`, `EN_PREPARATION`, `EXPEDIEE`, `LIVREE`), with search and status filtering.
+- **Order Processing** (`/admin/commandes/[id]`):
+  - Progression buttons: `PAYEE` &rarr; `EN_PREPARATION` &rarr; `EXPEDIEE` &rarr; `LIVREE`.
+  - When marking `EXPEDIEE`, a modal prompts for carrier (Colissimo, Chronopost, etc.) and optional tracking number. This atomically dispatches a French shipping confirmation email to the customer with their tracking info.
+  - Printable delivery slip (`/admin/commandes/[id]/bordereau`) with clean A4 print styles.
+  - Downloadable PDF receipt (`/admin/commandes/[id]/recu`).
+  - Warning banner if customer confirmation email was not sent, with a retry button.
+
+### 4. Row Level Security (RLS)
+The migration adds the `OrderStatusHistory` table. To keep Supabase's public PostgREST API locked down:
+Run the updated `prisma/enable-rls.sql` in your **Supabase SQL Editor**:
+```sql
+ALTER TABLE public."OrderStatusHistory" ENABLE ROW LEVEL SECURITY;
+```
+
+---
+
 ## 🌐 Deployment on Vercel
 1. Push your repository to GitHub.
 2. Import the project in Vercel.

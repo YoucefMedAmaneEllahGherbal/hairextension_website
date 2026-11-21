@@ -32,6 +32,8 @@ model Product {
   images      ProductImage[]
   variants    ProductVariant[]
   featured    Boolean          @default(false)
+  active      Boolean          @default(true)
+  archived    Boolean          @default(false)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -54,6 +56,8 @@ model ProductVariant {
   color        String?     // e.g. "Noir naturel", "Châtain"
   priceInCents Int         // stored as integer centimes (e.g. 4990 = 49,90 €)
   stock        Int         @default(0)
+  sku          String?     // Stock Keeping Unit
+  active       Boolean     @default(true)
   orderItems   OrderItem[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -107,10 +111,24 @@ model Order {
 
   // Fulfillment
   trackingNumber        String?
+  carrier               String?
+  shippedAt             DateTime?
+  shippingEmailSentAt   DateTime?
+  ownerNote             String?
 
   items                 OrderItem[]
+  statusHistory         OrderStatusHistory[]
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
 }
 
 model OrderItem {
@@ -134,10 +152,11 @@ model OrderItem {
 // ─────────────────────────────────────────────────────────────────
 
 model AdminUser {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String   // bcrypt hash of password
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  password           String   // bcrypt hash of password
+  name               String
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }

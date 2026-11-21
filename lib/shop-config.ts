@@ -20,6 +20,30 @@ export interface ShopConfig {
   vatMode: "INCLUDED" | "EXEMPT"; // INCLUDED = 20% TVA, EXEMPT = Art. 293 B du CGI
   vatRatePercent: number;
   url: string;
+  publicationDirector: string;
+  host: {
+    name: string;
+    address: string;
+    website: string;
+    phone: string;
+  };
+  mediator: {
+    name: string;
+    website: string;
+    address: string;
+    email: string;
+  };
+  dpo: {
+    name: string;
+    email: string;
+  };
+  returnAddress: {
+    recipient: string;
+    street: string;
+    postalCode: string;
+    city: string;
+    country: string;
+  };
 }
 
 export const shopConfig: ShopConfig = {
@@ -39,6 +63,30 @@ export const shopConfig: ShopConfig = {
   vatMode: "INCLUDED",
   vatRatePercent: 20,
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  publicationDirector: "[À COMPLÉTER - Directeur de publication : Nom et Prénom]",
+  host: {
+    name: "Vercel Inc.",
+    address: "440 N Barranca Ave #4133, Covina, CA 91723, États-Unis",
+    website: "https://vercel.com",
+    phone: "+1 (951) 383-6898",
+  },
+  mediator: {
+    name: "[À COMPLÉTER - Médiateur de la consommation, ex: CM2C (Centre de la Médiation de la Consommation de Conciliateurs de Justice)]",
+    website: "https://www.cm2c.net",
+    address: "14 rue Saint-Jean, 75017 Paris",
+    email: "cm2c@cm2c.net",
+  },
+  dpo: {
+    name: "[À COMPLÉTER - Responsable de la protection des données : Nom et Prénom]",
+    email: "privacy@luxe-hair.fr",
+  },
+  returnAddress: {
+    recipient: "Luxe Hair Paris – Service Retours & Qualité",
+    street: "15 rue du Faubourg Saint-Honoré",
+    postalCode: "75008",
+    city: "Paris",
+    country: "France",
+  },
 };
 
 /**

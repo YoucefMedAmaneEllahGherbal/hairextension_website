@@ -373,7 +373,7 @@ export default function CheckoutForm() {
                 </>
               ) : (
                 <>
-                  <span>🔒 Payer {formatPrice(totalInCents)}</span>
+                  <span>🔒 Payer {formatPrice(totalInCents)} TTC</span>
                   <span className="text-xs font-normal opacity-90">&rarr;</span>
                 </>
               )}

@@ -81,11 +81,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: `${product.name} | Luxe Hair Paris`,
     description: product.description,
+    alternates: {
+      canonical: `/produits/${product.slug}`,
+    },
     openGraph: {
       title: `${product.name} | Luxe Hair Paris`,
       description: product.description,
       images: [{ url: primaryImage, width: 800, height: 1060 }],
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} | Luxe Hair Paris`,
+      description: product.description,
+      images: [primaryImage],
     },
   };
 }
@@ -94,23 +103,29 @@ async function ProductDetailContent({ params }: PageProps) {
   const { slug } = await params;
   const product = await getProduct(slug);
 
-  if (!product) {
+  if (!product || product.archived) {
     notFound();
   }
 
   // Fetch related products from same category
   const relatedProducts = await getRelatedProducts(product.categoryId, product.id);
 
-  // JSON-LD structured data for SEO
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://luxe-hair.fr";
+
+  // JSON-LD structured data for SEO (Product + BreadcrumbList)
   const lowestVariant = product.variants[0];
   const highestVariant = product.variants[product.variants.length - 1];
-  const jsonLd = {
+  const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.description,
     image: product.images.map((img) => img.url),
     category: product.category.name,
+    brand: {
+      "@type": "Brand",
+      name: "Luxe Hair Paris",
+    },
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "EUR",
@@ -120,15 +135,46 @@ async function ProductDetailContent({ params }: PageProps) {
       availability: product.variants.some((v) => v.stock > 0)
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
+      priceValidUntil: new Date(new Date().getFullYear() + 1, 11, 31).toISOString().split("T")[0],
+      url: `${siteUrl}/produits/${product.slug}`,
     },
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Accueil",
+        item: siteUrl,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: product.category.name,
+        item: `${siteUrl}/produits?categorie=${product.category.slug}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.name,
+        item: `${siteUrl}/produits/${product.slug}`,
+      },
+    ],
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-      {/* JSON-LD Script tag */}
+      {/* JSON-LD Script tags */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
       {/* Breadcrumbs */}

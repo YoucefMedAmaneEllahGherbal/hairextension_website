@@ -515,3 +515,219 @@ export async function sendOwnerNotification(
     return { success: false, error: message };
   }
 }
+
+export interface ShippingEmailPayload {
+  orderNumber: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  address: string;
+  addressLine2?: string | null;
+  postalCode: string;
+  city: string;
+  items: Array<{
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+  }>;
+}
+
+/**
+ * Renders the HTML email sent to customer when order is marked EXPEDIEE
+ */
+export function renderShippingEmailHtml(order: ShippingEmailPayload): string {
+  const carrierName = order.carrier ? escapeHtml(order.carrier) : "Colissimo";
+  const trackingNumber = order.trackingNumber ? escapeHtml(order.trackingNumber) : null;
+
+  const itemsHtml = order.items
+    .map(
+      (item) => `
+        <tr style="border-bottom: 1px solid #ECE7DE;">
+          <td style="padding: 10px 0;">
+            <strong style="color: #2C2623; font-size: 14px;">${escapeHtml(item.productName)}</strong><br />
+            <span style="color: #7A726D; font-size: 12px;">${escapeHtml(item.variantLabel)}</span>
+          </td>
+          <td style="padding: 10px 8px; text-align: right; color: #2C2623; font-size: 14px;">
+            x${item.quantity}
+          </td>
+        </tr>
+      `
+    )
+    .join("");
+
+  return `
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Votre commande ${escapeHtml(order.orderNumber)} a été expédiée</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FDFBF7; margin: 0; padding: 24px; color: #2C2623; line-height: 1.6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; border: 1px solid #ECE7DE;">
+    <!-- Header -->
+    <tr>
+      <td style="background-color: #2C2623; padding: 32px 24px; text-align: center;">
+        <h1 style="color: #C5A265; font-size: 24px; margin: 0 0 6px 0; font-weight: 700; letter-spacing: 1px;">
+          ${escapeHtml(shopConfig.name.toUpperCase())}
+        </h1>
+        <p style="color: #FDFBF7; margin: 0; font-size: 14px; opacity: 0.85;">
+          Bonne nouvelle : votre commande est en route !
+        </p>
+      </td>
+    </tr>
+
+    <!-- Body content -->
+    <tr>
+      <td style="padding: 32px 28px;">
+        <p style="font-size: 16px; margin: 0 0 16px 0;">
+          Bonjour <strong>${escapeHtml(order.firstName)} ${escapeHtml(order.lastName)}</strong>,
+        </p>
+        <p style="margin: 0 0 24px 0; color: #574F49; font-size: 14px; line-height: 1.6;">
+          Nous avons le plaisir de vous informer que votre commande <strong>${escapeHtml(order.orderNumber)}</strong> a été soigneusement emballée et remise à notre transporteur.
+        </p>
+
+        <!-- Tracking box -->
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #F9F7F2; border: 1px solid #E5E0D8; border-radius: 8px; margin-bottom: 24px; padding: 18px;">
+          <tr>
+            <td>
+              <p style="margin: 0 0 6px 0; font-size: 13px; color: #7A726D; text-transform: uppercase; font-weight: 600;">
+                Informations d'expédition
+              </p>
+              <p style="margin: 0 0 6px 0; font-size: 15px; color: #2C2623;">
+                Transporteur : <strong>${carrierName}</strong>
+              </p>
+              ${
+                trackingNumber
+                  ? `<p style="margin: 0; font-size: 15px; color: #2C2623;">
+                       Numéro de suivi : <strong style="color: #C5A265; font-family: monospace; font-size: 16px;">${trackingNumber}</strong>
+                     </p>`
+                  : `<p style="margin: 0; font-size: 13px; color: #7A726D; font-style: italic;">
+                       Livraison suivie sans signature.
+                     </p>`
+              }
+            </td>
+          </tr>
+        </table>
+
+        <!-- Delivery address -->
+        <div style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #ECE7DE;">
+          <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #2C2623;">Adresse de livraison :</h3>
+          <p style="margin: 0; font-size: 13px; color: #574F49; line-height: 1.5;">
+            ${escapeHtml(order.address)}<br />
+            ${order.addressLine2 ? `${escapeHtml(order.addressLine2)}<br />` : ""}
+            ${escapeHtml(order.postalCode)} ${escapeHtml(order.city)}
+          </p>
+        </div>
+
+        <!-- Items recap -->
+        <h3 style="margin: 0 0 12px 0; font-size: 14px; color: #2C2623;">Articles expédiés :</h3>
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
+          ${itemsHtml}
+        </table>
+
+        <p style="margin: 0; font-size: 13px; color: #7A726D; line-height: 1.6;">
+          Le délai d'acheminement indicatif est de 48 à 72 heures ouvrées.<br />
+          Si vous avez la moindre question, n'hésitez pas à nous écrire à 
+          <a href="mailto:${escapeHtml(shopConfig.contactEmail)}" style="color: #C5A265; text-decoration: none;">${escapeHtml(shopConfig.contactEmail)}</a>.
+        </p>
+      </td>
+    </tr>
+
+    <!-- Footer -->
+    <tr>
+      <td style="background-color: #FDFBF7; padding: 20px 24px; text-align: center; border-top: 1px solid #ECE7DE;">
+        <p style="margin: 0; font-size: 12px; color: #7A726D;">
+          ${escapeHtml(shopConfig.name)} &bull; ${escapeHtml(shopConfig.address.street)}, ${escapeHtml(shopConfig.address.postalCode)} ${escapeHtml(shopConfig.address.city)}
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+}
+
+/**
+ * Plain-text fallback for shipping email
+ */
+export function renderShippingEmailText(order: ShippingEmailPayload): string {
+  const carrierName = order.carrier || "Colissimo";
+  const itemsText = order.items
+    .map((i) => `- ${i.productName} (${i.variantLabel}) x${i.quantity}`)
+    .join("\n");
+
+  return `
+${shopConfig.name.toUpperCase()} - VOTRE COMMANDE A ÉTÉ EXPÉDIÉE
+
+Bonjour ${order.firstName} ${order.lastName},
+
+Bonne nouvelle ! Votre commande ${order.orderNumber} vient d'être expédiée.
+
+INFORMATIONS D'EXPÉDITION :
+Transporteur : ${carrierName}
+${order.trackingNumber ? `Numéro de suivi : ${order.trackingNumber}` : "Colis suivi."}
+
+ADRESSE DE LIVRAISON :
+${order.address}
+${order.addressLine2 ? `${order.addressLine2}\n` : ""}${order.postalCode} ${order.city}
+
+ARTICLES EXPÉDIÉS :
+${itemsText}
+
+Délai indicatif : 48 à 72 heures ouvrées.
+Pour toute question : ${shopConfig.contactEmail}
+
+Merci pour votre confiance,
+L'équipe ${shopConfig.name}
+  `.trim();
+}
+
+/**
+ * Sends order shipping confirmation to customer via Resend
+ */
+export async function sendShippingConfirmation(
+  order: ShippingEmailPayload
+): Promise<{ success: boolean; id?: string; error?: string }> {
+  if (!resend) {
+    console.warn(
+      `[RESEND SHIPPING SIMULATION] RESEND_API_KEY is not configured. Shipping email simulated for order ${order.orderNumber}`
+    );
+    return { success: true, id: "simulated-shipping-id" };
+  }
+
+  const fromEmail = process.env.EMAIL_FROM || "onboarding@resend.dev";
+  const subject = `Votre commande ${order.orderNumber} a été expédiée - ${shopConfig.name}`;
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: `${shopConfig.name} <${fromEmail}>`,
+      to: [order.email],
+      replyTo: shopConfig.contactEmail,
+      subject,
+      html: renderShippingEmailHtml(order),
+      text: renderShippingEmailText(order),
+    });
+
+    if (error) {
+      console.error(
+        `[RESEND SHIPPING ERROR] Failed to send shipping email for ${order.orderNumber}:`,
+        error
+      );
+      return { success: false, error: error.message };
+    }
+
+    console.log(
+      `[RESEND SHIPPING OK] Shipping email sent to ${order.email} (id: ${data?.id}) for order ${order.orderNumber}`
+    );
+    return { success: true, id: data?.id };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(
+      `[RESEND SHIPPING EXCEPTION] Error sending shipping email for ${order.orderNumber}:`,
+      message
+    );
+    return { success: false, error: message };
+  }
+}

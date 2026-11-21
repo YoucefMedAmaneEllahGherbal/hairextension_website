@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 async function getFeaturedProducts() {
   "use cache";
   return prisma.product.findMany({
-    where: { featured: true },
+    where: { featured: true, active: true, archived: false },
     include: {
       images: { orderBy: { position: "asc" }, take: 1 },
       variants: { orderBy: { priceInCents: "asc" }, take: 1 },
