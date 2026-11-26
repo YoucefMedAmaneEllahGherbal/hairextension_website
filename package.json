@@ -24,7 +24,7 @@
     "@upstash/redis": "^1.40.0",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.13",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "prisma": "^7.10.1",
@@ -56,4 +56,5 @@
     "@prisma/engines@7.10.1": true,
     "unrs-resolver@1.12.2": true
   }
+  
 }

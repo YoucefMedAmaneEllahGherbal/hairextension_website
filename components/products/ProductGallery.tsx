@@ -23,15 +23,16 @@ export default function ProductGallery({ images, productName }: ProductGalleryPr
   const currentImage = images[selectedIndex] || images[0];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:sticky lg:top-28">
       {/* Main Image Display */}
       <div className="relative aspect-[3/4] w-full rounded-2xl overflow-hidden bg-surface border border-border shadow-sm group">
         <Image
+          key={currentImage.url}
           src={currentImage.url}
           alt={currentImage.alt || productName}
           fill
           priority
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="object-cover animate-fade-in transition-transform duration-700 group-hover:scale-[1.04]"
           sizes="(max-width: 1024px) 100vw, 50vw"
         />
 
@@ -55,9 +56,9 @@ export default function ProductGallery({ images, productName }: ProductGalleryPr
                 role="tab"
                 aria-selected={isSelected}
                 aria-label={`Afficher la photo ${idx + 1}`}
-                className={`relative w-20 h-24 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                className={`relative w-20 h-24 rounded-lg overflow-hidden shrink-0 border-2 transition-all duration-300 cursor-pointer ${
                   isSelected
-                    ? "border-gold shadow-md scale-102"
+                    ? "border-gold shadow-md scale-[1.03]"
                     : "border-border hover:border-gold/50 opacity-70 hover:opacity-100"
                 }`}
               >
@@ -65,7 +66,7 @@ export default function ProductGallery({ images, productName }: ProductGalleryPr
                   src={img.url}
                   alt={img.alt || `${productName} vignette ${idx + 1}`}
                   fill
-                  className="object-cover"
+                  className="object-cover transition-transform duration-500 hover:scale-110"
                   sizes="80px"
                 />
               </button>

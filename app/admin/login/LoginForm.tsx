@@ -1,31 +1,33 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { loginAdminAction } from "./actions";
+import {
+  AlertIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+} from "@/components/ui/ShopIcons";
+
+const inputClasses =
+  "w-full rounded-xl border border-border bg-cream px-4 py-3 text-sm text-charcoal placeholder:text-muted/60 transition-all focus:border-gold focus:bg-white focus:outline-none focus:ring-4 focus:ring-gold/15";
 
 export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [state, formAction, isPending] = useActionState(loginAdminAction, null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
 
   return (
     <form action={formAction} className="space-y-5">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
       {state?.error && (
-        <div className="bg-red-950/50 border border-red-800 text-red-200 text-sm px-4 py-3 rounded-lg flex items-center gap-2">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-5 h-5 shrink-0 text-red-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-            />
-          </svg>
+        <div
+          role="alert"
+          aria-live="polite"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-dark/40 bg-rose/15 px-4 py-3 text-sm text-brown animate-fade-in"
+        >
+          <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-dark" />
           <span>{state.error}</span>
         </div>
       )}
@@ -33,7 +35,7 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <div>
         <label
           htmlFor="email"
-          className="block text-xs uppercase tracking-wider font-semibold text-[#D6D3D1] mb-2"
+          className="mb-2 block text-[0.68rem] uppercase tracking-[0.16em] font-semibold text-muted"
         >
           Adresse email
         </label>
@@ -42,61 +44,84 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           name="email"
           type="email"
           required
-          autoComplete="email"
-          placeholder="admin@votreboutique.fr"
-          className="w-full bg-[#1C1917] border border-[#574F49] text-white px-4 py-2.5 rounded-lg text-sm focus:outline-none focus:border-[#C5A265] transition-colors"
+          autoFocus
+          autoComplete="username"
+          placeholder="vous@boutique.fr"
+          className={inputClasses}
         />
       </div>
 
       <div>
         <label
           htmlFor="password"
-          className="block text-xs uppercase tracking-wider font-semibold text-[#D6D3D1] mb-2"
+          className="mb-2 block text-[0.68rem] uppercase tracking-[0.16em] font-semibold text-muted"
         >
           Mot de passe
         </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          placeholder="••••••••••••"
-          className="w-full bg-[#1C1917] border border-[#574F49] text-white px-4 py-2.5 rounded-lg text-sm focus:outline-none focus:border-[#C5A265] transition-colors"
-        />
+        <div className="relative">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            placeholder="Votre mot de passe"
+            aria-describedby={capsLock ? "caps-lock-hint" : undefined}
+            onKeyUp={(e) => setCapsLock(e.getModifierState("CapsLock"))}
+            onKeyDown={(e) => setCapsLock(e.getModifierState("CapsLock"))}
+            onBlur={() => setCapsLock(false)}
+            className={`${inputClasses} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-1.5 my-auto flex h-8 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-beige hover:text-gold-dark"
+          >
+            {showPassword ? (
+              <EyeOffIcon className="h-4.5 w-4.5" />
+            ) : (
+              <EyeIcon className="h-4.5 w-4.5" />
+            )}
+          </button>
+        </div>
+        {capsLock && (
+          <p
+            id="caps-lock-hint"
+            aria-live="polite"
+            className="mt-2 flex items-center gap-1.5 text-[0.7rem] text-gold-dark"
+          >
+            <AlertIcon className="h-3.5 w-3.5" />
+            Verr. Maj. est activé.
+          </p>
+        )}
       </div>
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full bg-[#C5A265] hover:bg-[#B38F52] text-[#1C1917] font-semibold py-2.5 px-4 rounded-lg text-sm transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
-      >
+      <button type="submit" disabled={isPending} className="btn-primary w-full !py-3">
         {isPending ? (
           <>
             <svg
-              className="animate-spin h-4 w-4 text-[#1C1917]"
+              className="h-4 w-4 animate-spin"
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
+              aria-hidden
             >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              ></circle>
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path
                 className="opacity-75"
                 fill="currentColor"
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
+              />
             </svg>
             <span>Vérification...</span>
           </>
         ) : (
-          <span>Se connecter</span>
+          <>
+            <LockIcon className="h-4 w-4" />
+            <span>Se connecter</span>
+          </>
         )}
       </button>
     </form>

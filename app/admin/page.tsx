@@ -3,29 +3,108 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth/admin";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { OrderStatus } from "@prisma/client";
+import { RevenueAreaChart } from "./components/DashboardCharts";
+import { DeltaBadge } from "./components/DeltaBadge";
+import {
+  AlertIcon,
+  BagIcon,
+  CardIcon,
+  CheckIcon,
+  HairStrandIcon,
+  PackageIcon,
+  TruckIcon,
+} from "@/components/ui/ShopIcons";
 
 export const metadata = {
   title: "Tableau de bord | Administration",
   robots: { index: false, follow: false },
 };
 
-function getStatusBadge(status: OrderStatus) {
-  switch (status) {
-    case OrderStatus.PAYEE:
-      return <span className="badge bg-blue-100 text-blue-800 border-blue-200">Payée</span>;
-    case OrderStatus.EN_PREPARATION:
-      return <span className="badge bg-amber-100 text-amber-800 border-amber-200">En préparation</span>;
-    case OrderStatus.EXPEDIEE:
-      return <span className="badge bg-purple-100 text-purple-800 border-purple-200">Expédiée</span>;
-    case OrderStatus.LIVREE:
-      return <span className="badge bg-emerald-100 text-emerald-800 border-emerald-200">Livrée</span>;
-    case OrderStatus.EN_ATTENTE_PAIEMENT:
-      return <span className="badge bg-stone-100 text-stone-700 border-stone-200">En attente</span>;
-    case OrderStatus.ANNULEE:
-      return <span className="badge bg-red-100 text-red-800 border-red-200">Annulée</span>;
-    default:
-      return <span className="badge bg-stone-100 text-stone-700">{status}</span>;
-  }
+// Authenticated, live data: allow a blocking (non-instant) route
+export const instant = false;
+
+const REVENUE_STATUSES = [
+  OrderStatus.PAYEE,
+  OrderStatus.EN_PREPARATION,
+  OrderStatus.EXPEDIEE,
+  OrderStatus.LIVREE,
+];
+
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  EN_ATTENTE_PAIEMENT: "En attente",
+  PAYEE: "Payée",
+  EN_PREPARATION: "En préparation",
+  EXPEDIEE: "Expédiée",
+  LIVREE: "Livrée",
+  ANNULEE: "Annulée",
+};
+
+const STATUS_BADGE: Record<OrderStatus, string> = {
+  EN_ATTENTE_PAIEMENT: "border-border bg-beige text-muted",
+  PAYEE: "border-gold/40 bg-gold/15 text-gold-dark",
+  EN_PREPARATION: "border-amber-200 bg-amber-50 text-amber-800",
+  EXPEDIEE: "border-rose/50 bg-rose/20 text-rose-dark",
+  LIVREE: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  ANNULEE: "border-red-200 bg-red-50 text-red-700",
+};
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function shortDay(date: Date) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+  }).format(date);
+}
+
+function percentDelta(current: number, previous: number): number | null {
+  if (previous === 0) return current === 0 ? 0 : null;
+  return ((current - previous) / previous) * 100;
+}
+
+function KpiCard({
+  label,
+  value,
+  icon: Icon,
+  delta,
+  note,
+  href,
+}: {
+  label: string;
+  value: string;
+  icon: (props: { className?: string }) => React.ReactElement;
+  delta?: number | null;
+  note?: string;
+  href?: string;
+}) {
+  const body = (
+    <>
+      <div className="flex items-center gap-2.5 text-gold-dark">
+        <Icon className="h-4 w-4" />
+        <p className="text-[0.78rem] font-medium text-muted">{label}</p>
+      </div>
+      <p className="mt-3 font-heading text-[1.85rem] font-bold leading-none text-brown">
+        {value}
+      </p>
+      <div className="mt-3 flex min-h-[1.4rem] items-center gap-2 text-xs text-muted">
+        {delta !== undefined && <DeltaBadge delta={delta} />}
+        {note && <span className="truncate">{note}</span>}
+      </div>
+    </>
+  );
+
+  const className =
+    "rounded-2xl border border-border/80 bg-surface p-6 shadow-[0_1px_2px_rgba(92,61,46,0.04)] transition-colors";
+
+  return href ? (
+    <Link href={href} className={`${className} hover:border-gold/50`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
+  );
 }
 
 export default async function AdminDashboardPage({
@@ -33,46 +112,63 @@ export default async function AdminDashboardPage({
 }: {
   searchParams: Promise<{ msg?: string }>;
 }) {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const { msg } = await searchParams;
 
-  // 1. Compute start of current calendar month
   const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfPreviousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const start30 = new Date(today);
+  start30.setDate(start30.getDate() - 29);
 
-  // 2. Fetch Dashboard metrics in parallel
   const [
-    ordersToPrepareCount,
+    last30Orders,
+    monthAggregate,
+    previousMonthAggregate,
+    totalAggregate,
+    prepareCount,
+    awaitingPaymentAggregate,
     needsAttentionCount,
-    monthlyOrders,
-    lowStockVariants,
+    lowStockCount,
     recentOrders,
   ] = await Promise.all([
-    prisma.order.count({
-      where: {
-        status: { in: [OrderStatus.PAYEE, OrderStatus.EN_PREPARATION] },
-      },
-    }),
-    prisma.order.count({
-      where: { needsAttention: true },
-    }),
     prisma.order.findMany({
-      where: {
-        status: { notIn: [OrderStatus.EN_ATTENTE_PAIEMENT, OrderStatus.ANNULEE] },
-        paidAt: { gte: startOfMonth },
-      },
-      select: { totalInCents: true },
+      where: { status: { in: REVENUE_STATUSES }, createdAt: { gte: start30 } },
+      select: { createdAt: true, totalInCents: true },
     }),
-    prisma.productVariant.findMany({
+    prisma.order.aggregate({
+      where: { status: { in: REVENUE_STATUSES }, createdAt: { gte: startOfMonth } },
+      _sum: { totalInCents: true },
+      _count: { _all: true },
+    }),
+    prisma.order.aggregate({
       where: {
-        stock: { lte: 3 },
+        status: { in: REVENUE_STATUSES },
+        createdAt: { gte: startOfPreviousMonth, lt: startOfMonth },
+      },
+      _sum: { totalInCents: true },
+      _count: { _all: true },
+    }),
+    prisma.order.aggregate({
+      where: { status: { in: REVENUE_STATUSES } },
+      _sum: { totalInCents: true },
+    }),
+    prisma.order.count({
+      where: { status: { in: [OrderStatus.PAYEE, OrderStatus.EN_PREPARATION] } },
+    }),
+    prisma.order.aggregate({
+      where: { status: OrderStatus.EN_ATTENTE_PAIEMENT },
+      _sum: { totalInCents: true },
+      _count: { _all: true },
+    }),
+    prisma.order.count({ where: { needsAttention: true } }),
+    prisma.productVariant.count({
+      where: {
         active: true,
+        stock: { lte: 3 },
         product: { active: true, archived: false },
       },
-      include: {
-        product: { select: { name: true, slug: true } },
-      },
-      take: 8,
     }),
     prisma.order.findMany({
       take: 6,
@@ -81,268 +177,306 @@ export default async function AdminDashboardPage({
     }),
   ]);
 
-  const revenueThisMonthCents = monthlyOrders.reduce(
-    (acc, o) => acc + o.totalInCents,
-    0
-  );
+  const monthRevenue = monthAggregate._sum.totalInCents ?? 0;
+  const monthOrders = monthAggregate._count._all;
+  const previousRevenue = previousMonthAggregate._sum.totalInCents ?? 0;
+  const previousOrders = previousMonthAggregate._count._all;
+  const revenueDelta = percentDelta(monthRevenue, previousRevenue);
+  const ordersDelta = percentDelta(monthOrders, previousOrders);
+  const averageBasket = monthOrders > 0 ? Math.round(monthRevenue / monthOrders) : 0;
+  const previousAverage =
+    previousOrders > 0 ? Math.round(previousRevenue / previousOrders) : 0;
+  const basketDelta = percentDelta(averageBasket, previousAverage);
+  const totalRevenue = totalAggregate._sum.totalInCents ?? 0;
+  const awaitingPaymentAmount = awaitingPaymentAggregate._sum.totalInCents ?? 0;
+  const awaitingPaymentCount = awaitingPaymentAggregate._count._all;
+
+  const days = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(start30);
+    day.setDate(start30.getDate() + index);
+    return day;
+  });
+
+  const dailyRevenue = new Map<string, number>();
+  for (const order of last30Orders) {
+    const key = dateKey(order.createdAt);
+    dailyRevenue.set(key, (dailyRevenue.get(key) ?? 0) + order.totalInCents);
+  }
+
+  const revenueSeries = days.map((day) => ({
+    label: shortDay(day),
+    value: dailyRevenue.get(dateKey(day)) ?? 0,
+  }));
+
+  const revenue30 = revenueSeries.reduce((acc, point) => acc + point.value, 0);
+  const orders30 = last30Orders.length;
+  const averageDailyRevenue = Math.round(revenue30 / days.length);
+
+  const rawTodayLabel = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(now);
+  const todayLabel = rawTodayLabel.charAt(0).toUpperCase() + rawTodayLabel.slice(1);
+
+  const todo = [
+    {
+      label: "Colis à préparer",
+      detail: prepareCount > 1 ? `${prepareCount} commandes` : `${prepareCount} commande`,
+      value: prepareCount,
+      href: "/admin/commandes?status=PAYEE",
+      icon: TruckIcon,
+    },
+    {
+      label: "Paiements en attente",
+      detail: formatPrice(awaitingPaymentAmount),
+      value: awaitingPaymentCount,
+      href: "/admin/commandes?status=EN_ATTENTE_PAIEMENT",
+      icon: CardIcon,
+    },
+    {
+      label: "Alertes de stock",
+      detail: "variantes à 3 unités ou moins",
+      value: lowStockCount,
+      href: "/admin/produits",
+      icon: PackageIcon,
+    },
+  ];
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-6xl space-y-8">
       {msg === "mot_de_passe_modifie" && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-3 rounded-xl flex items-center gap-2 shadow-sm">
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
+        <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-sm text-emerald-800">
+          <CheckIcon className="h-4 w-4" />
           <span>Votre mot de passe a été mis à jour avec succès.</span>
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#ECE7DE] pb-5">
+      {/* ── Header ─────────────────────────────────────────────── */}
+      <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="font-heading text-2xl md:text-3xl font-bold text-[#2C2623]">
+          <h1 className="font-heading text-3xl font-bold text-brown md:text-[2.4rem]">
             Tableau de bord
           </h1>
-          <p className="text-sm text-[#7A726D] mt-1">
-            Aperçu des commandes, de l&apos;activité et de l&apos;état des stocks.
+          <p className="mt-2 text-[0.95rem] text-muted">
+            Bonjour {session.name || session.email} — {todayLabel}.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/admin/commandes"
-            className="btn bg-[#2C2623] hover:bg-[#3C3530] text-white text-xs px-4 py-2.5 rounded-lg font-medium transition-colors"
-          >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link href="/admin/finances" className="btn-outline !px-4 !py-2.5 !text-xs">
+            Voir les finances
+          </Link>
+          <Link href="/admin/commandes" className="btn-primary !px-4 !py-2.5 !text-xs">
             Gérer les commandes
           </Link>
+        </div>
+      </header>
+
+      {needsAttentionCount > 0 && (
+        <Link
+          href="/admin/commandes?attention=true"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-rose-dark/25 bg-rose/10 px-5 py-4 transition-colors hover:border-rose-dark/50"
+        >
+          <span className="flex items-center gap-3 text-sm text-brown">
+            <AlertIcon className="h-4 w-4 shrink-0 text-rose-dark" />
+            <span>
+              <strong className="font-semibold">{needsAttentionCount}</strong>{" "}
+              commande{needsAttentionCount > 1 ? "s" : ""} à vérifier (stock ou
+              paiement).
+            </span>
+          </span>
+          <span className="shrink-0 text-xs font-semibold text-rose-dark">Voir →</span>
+        </Link>
+      )}
+
+      {/* ── KPIs ───────────────────────────────────────────────── */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Chiffre d'affaires du mois"
+          value={formatPrice(monthRevenue)}
+          icon={CardIcon}
+          delta={revenueDelta}
+          note="vs mois précédent"
+        />
+        <KpiCard
+          label="Commandes du mois"
+          value={String(monthOrders)}
+          icon={BagIcon}
+          delta={ordersDelta}
+          note={`${orders30} sur 30 jours`}
+          href="/admin/commandes"
+        />
+        <KpiCard
+          label="Panier moyen"
+          value={averageBasket > 0 ? formatPrice(averageBasket) : "—"}
+          icon={HairStrandIcon}
+          delta={basketDelta}
+          note="vs mois précédent"
+        />
+        <KpiCard
+          label="Colis à expédier"
+          value={String(prepareCount)}
+          icon={TruckIcon}
+          note={prepareCount > 0 ? "à traiter aujourd'hui" : "rien en attente"}
+          href="/admin/commandes?status=PAYEE"
+        />
+      </section>
+
+      {/* ── Revenue + to-do ────────────────────────────────────── */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="rounded-2xl border border-border/80 bg-surface p-6 md:p-7 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-heading text-xl font-bold text-brown">
+                Chiffre d&apos;affaires
+              </h2>
+              <p className="mt-1 text-sm text-muted">30 derniers jours</p>
+            </div>
+            <div className="text-right">
+              <p className="font-heading text-2xl font-bold text-brown">
+                {formatPrice(revenue30)}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                soit {formatPrice(averageDailyRevenue)} / jour
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <RevenueAreaChart points={revenueSeries} height={250} />
+          </div>
+
+          <p className="mt-3 text-xs text-muted">
+            {formatPrice(totalRevenue)} encaissés depuis l&apos;ouverture de la boutique.
+          </p>
+        </div>
+
+        <div className="flex flex-col rounded-2xl border border-border/80 bg-surface p-6">
+          <h2 className="font-heading text-xl font-bold text-brown">À traiter</h2>
+          <p className="mt-1 text-sm text-muted">Les points qui demandent votre attention</p>
+
+          <ul className="mt-5 flex-1 space-y-1">
+            {todo.map((item) => (
+              <li key={item.label}>
+                <Link
+                  href={item.href}
+                  className="group flex items-center gap-3.5 rounded-xl px-3 py-3 transition-colors hover:bg-cream/70"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-beige text-gold-dark">
+                    <item.icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-brown">
+                      {item.label}
+                    </span>
+                    <span className="block truncate text-xs text-muted">{item.detail}</span>
+                  </span>
+                  <span
+                    className={`text-base font-semibold ${
+                      item.value > 0 ? "text-brown" : "text-muted/60"
+                    }`}
+                  >
+                    {item.value}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
           <Link
-            href="/admin/produits/nouveau"
-            className="btn bg-[#C5A265] hover:bg-[#B38F52] text-[#1C1917] text-xs px-4 py-2.5 rounded-lg font-semibold transition-colors"
+            href="/admin/finances"
+            className="mt-4 flex items-center justify-between rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm font-semibold text-gold-dark transition-colors hover:border-gold/60 hover:bg-gold/15"
           >
-            + Nouveau produit
+            <span>Tableau financier complet</span>
+            <span aria-hidden>→</span>
           </Link>
         </div>
-      </div>
+      </section>
 
-      {/* 4 Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Card 1: Orders to prepare */}
-        <div className="card bg-white p-6 rounded-2xl border border-[#ECE7DE] shadow-sm flex items-center justify-between">
+      {/* ── Recent orders ──────────────────────────────────────── */}
+      <section className="overflow-hidden rounded-2xl border border-border/80 bg-surface">
+        <div className="flex items-center justify-between gap-3 px-6 py-5">
           <div>
-            <p className="text-xs font-semibold text-[#7A726D] uppercase tracking-wider">
-              À préparer
-            </p>
-            <p className="text-3xl font-bold text-[#2C2623] mt-2">
-              {ordersToPrepareCount}
-            </p>
-            <Link
-              href="/admin/commandes?status=PAYEE"
-              className="text-xs text-[#C5A265] hover:underline font-medium mt-2 inline-block"
-            >
-              Voir les commandes &rarr;
-            </Link>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 2: Needs attention */}
-        <div className={`card p-6 rounded-2xl border shadow-sm flex items-center justify-between ${needsAttentionCount > 0 ? "bg-red-50/50 border-red-200" : "bg-white border-[#ECE7DE]"}`}>
-          <div>
-            <p className="text-xs font-semibold text-[#7A726D] uppercase tracking-wider">
-              Attention requise
-            </p>
-            <p className={`text-3xl font-bold mt-2 ${needsAttentionCount > 0 ? "text-red-600" : "text-[#2C2623]"}`}>
-              {needsAttentionCount}
-            </p>
-            <Link
-              href="/admin/commandes?attention=true"
-              className="text-xs text-red-600 hover:underline font-medium mt-2 inline-block"
-            >
-              Commandes avec alerte &rarr;
-            </Link>
-          </div>
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${needsAttentionCount > 0 ? "bg-red-100 text-red-600" : "bg-stone-100 text-stone-500"}`}>
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 3: Revenue this month */}
-        <div className="card bg-white p-6 rounded-2xl border border-[#ECE7DE] shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-[#7A726D] uppercase tracking-wider">
-              CA du mois
-            </p>
-            <p className="text-2xl font-bold text-[#2C2623] mt-2">
-              {formatPrice(revenueThisMonthCents)}
-            </p>
-            <p className="text-[11px] text-[#7A726D] mt-2">
-              Depuis le 1er du mois
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 4: Low stock variants */}
-        <div className="card bg-white p-6 rounded-2xl border border-[#ECE7DE] shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-[#7A726D] uppercase tracking-wider">
-              Stocks critiques (&le; 3)
-            </p>
-            <p className={`text-3xl font-bold mt-2 ${lowStockVariants.length > 0 ? "text-amber-600" : "text-[#2C2623]"}`}>
-              {lowStockVariants.length}
-            </p>
-            <Link
-              href="/admin/produits"
-              className="text-xs text-[#C5A265] hover:underline font-medium mt-2 inline-block"
-            >
-              Gérer les stocks &rarr;
-            </Link>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      {/* Two columns: Recent Orders & Low Stock Details */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Recent orders table */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-[#ECE7DE] shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-[#ECE7DE] flex items-center justify-between">
-            <h2 className="font-heading text-lg font-bold text-[#2C2623]">
+            <h2 className="font-heading text-xl font-bold text-brown">
               Commandes récentes
             </h2>
-            <Link
-              href="/admin/commandes"
-              className="text-xs text-[#C5A265] hover:underline font-medium"
-            >
-              Toutes les commandes &rarr;
-            </Link>
+            <p className="mt-1 text-sm text-muted">Les 6 dernières commandes reçues</p>
           </div>
+          <Link
+            href="/admin/commandes"
+            className="shrink-0 text-xs font-semibold text-gold-dark hover:text-brown"
+          >
+            Tout voir →
+          </Link>
+        </div>
 
-          {recentOrders.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#7A726D]">
-              Aucune commande pour le moment.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#FAF8F5] text-xs font-semibold uppercase text-[#7A726D] border-b border-[#ECE7DE]">
-                  <tr>
-                    <th className="py-3 px-4">Commande</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Client</th>
-                    <th className="py-3 px-4">Total</th>
-                    <th className="py-3 px-4">Statut</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#ECE7DE]">
-                  {recentOrders.map((order) => (
-                    <tr
-                      key={order.id}
-                      className={`hover:bg-[#FAF8F5] transition-colors ${
-                        order.needsAttention ? "bg-red-50/30" : ""
-                      }`}
-                    >
-                      <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#2C2623]">
+        {recentOrders.length === 0 ? (
+          <p className="px-6 pb-10 pt-2 text-center text-sm text-muted">
+            Aucune commande pour le moment.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="border-y border-border/70 bg-cream/50 text-[0.7rem] uppercase tracking-[0.1em] text-muted">
+                <tr>
+                  <th className="px-6 py-3 font-semibold">Commande</th>
+                  <th className="px-4 py-3 font-semibold">Client</th>
+                  <th className="px-4 py-3 font-semibold">Total</th>
+                  <th className="px-4 py-3 font-semibold">Statut</th>
+                  <th className="px-6 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60 text-sm">
+                {recentOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className={`transition-colors hover:bg-cream/40 ${
+                      order.needsAttention ? "bg-rose/5" : ""
+                    }`}
+                  >
+                    <td className="px-6 py-4">
+                      <span className="font-mono text-xs font-bold text-brown">
                         {order.orderNumber}
-                        {order.needsAttention && (
-                          <span className="ml-1.5 inline-block w-2 h-2 rounded-full bg-red-500" title="Alerte attention" />
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#7A726D]">
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
                         {formatDate(order.createdAt)}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-xs text-[#2C2623]">
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="block max-w-[10rem] truncate font-medium text-brown">
                         {order.firstName} {order.lastName}
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-xs text-[#2C2623]">
-                        {formatPrice(order.totalInCents)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {getStatusBadge(order.status)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <Link
-                          href={`/admin/commandes/${order.id}`}
-                          className="text-xs text-[#C5A265] hover:text-[#9E824C] font-semibold"
-                        >
-                          Détails &rarr;
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Low Stock Alerts */}
-        <div className="bg-white rounded-2xl border border-[#ECE7DE] shadow-sm p-6">
-          <h2 className="font-heading text-lg font-bold text-[#2C2623] mb-4 flex items-center justify-between">
-            <span>Alertes Stock</span>
-            <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">
-              {lowStockVariants.length}
-            </span>
-          </h2>
-
-          {lowStockVariants.length === 0 ? (
-            <p className="text-xs text-[#7A726D] py-4">
-              Tous les stocks sont à des niveaux satisfaisants.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {lowStockVariants.map((v) => (
-                <div
-                  key={v.id}
-                  className="p-3 rounded-lg border border-[#ECE7DE] bg-[#FAF8F5] flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-[#2C2623] truncate">
-                      {v.product.name}
-                    </p>
-                    <p className="text-[#7A726D] truncate mt-0.5">
-                      {[v.length, v.color].filter(Boolean).join(" &bull; ") || "Variante standard"}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span
-                      className={`px-2 py-0.5 rounded font-bold ${
-                        v.stock === 0
-                          ? "bg-red-100 text-red-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {v.stock === 0 ? "Rupture" : `${v.stock} restant`}
-                    </span>
-                  </div>
-                </div>
-              ))}
-              <div className="pt-2">
-                <Link
-                  href="/admin/produits"
-                  className="text-xs text-[#C5A265] hover:underline font-semibold block text-center"
-                >
-                  Mettre à jour les stocks dans le catalogue &rarr;
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+                      </span>
+                      <span className="block max-w-[10rem] truncate text-xs text-muted">
+                        {order.city}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 font-semibold text-brown">
+                      {formatPrice(order.totalInCents)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-block rounded-full border px-2.5 py-0.5 text-[0.7rem] font-semibold ${
+                          STATUS_BADGE[order.status]
+                        }`}
+                      >
+                        {STATUS_LABEL[order.status]}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <Link
+                        href={`/admin/commandes/${order.id}`}
+                        className="rounded-lg border border-border bg-cream px-3 py-1.5 text-xs font-semibold text-brown transition-colors hover:border-gold/60 hover:text-gold-dark"
+                      >
+                        Gérer
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

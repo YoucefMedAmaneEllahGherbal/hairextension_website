@@ -30,6 +30,7 @@ function ProductDetailSkeleton() {
 
 export async function generateStaticParams() {
   const products = await prisma.product.findMany({
+    where: { active: true, archived: false },
     select: { slug: true },
   });
   return products.map((product) => ({
@@ -39,8 +40,8 @@ export async function generateStaticParams() {
 
 async function getProduct(slug: string) {
   "use cache";
-  return prisma.product.findUnique({
-    where: { slug },
+  return prisma.product.findFirst({
+    where: { slug, active: true, archived: false },
     include: {
       category: true,
       images: { orderBy: { position: "asc" } },
@@ -55,6 +56,8 @@ async function getRelatedProducts(categoryId: string, currentId: string) {
     where: {
       categoryId,
       id: { not: currentId },
+      active: true,
+      archived: false,
     },
     include: {
       category: true,
@@ -79,7 +82,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const primaryImage = product.images[0]?.url || "/og-image.jpg";
 
   return {
-    title: `${product.name} | Luxe Hair Paris`,
+    title: product.name,
     description: product.description,
     alternates: {
       canonical: `/produits/${product.slug}`,
@@ -115,6 +118,9 @@ async function ProductDetailContent({ params }: PageProps) {
   // JSON-LD structured data for SEO (Product + BreadcrumbList)
   const lowestVariant = product.variants[0];
   const highestVariant = product.variants[product.variants.length - 1];
+  // Derived from cached product data (not the current clock) so the route can
+  // be prerendered: "valid until the end of next year".
+  const priceValidUntil = `${product.updatedAt.getFullYear() + 1}-12-31`;
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -135,7 +141,7 @@ async function ProductDetailContent({ params }: PageProps) {
       availability: product.variants.some((v) => v.stock > 0)
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      priceValidUntil: new Date(new Date().getFullYear() + 1, 11, 31).toISOString().split("T")[0],
+      priceValidUntil,
       url: `${siteUrl}/produits/${product.slug}`,
     },
   };

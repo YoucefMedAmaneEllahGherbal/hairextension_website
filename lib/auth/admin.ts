@@ -64,10 +64,35 @@ export async function verifyAdminCredentials(
     where: { email: email.trim().toLowerCase() },
   });
 
-  const hashToCompare = user ? user.password : DUMMY_HASH;
-  const passwordValid = await bcrypt.compare(password, hashToCompare);
+  // Constant-time comparison when the email does not exist
+  if (!user) {
+    await bcrypt.compare(password, DUMMY_HASH);
+    return { success: false };
+  }
 
-  if (!user || !passwordValid) {
+  // Some legacy rows (e.g. inserted manually via SQL) store the password in plain
+  // text; bcrypt.compare() can never match those. Detect that case, compare, and
+  // transparently upgrade the row to a bcrypt hash on success.
+  const isBcryptHash = /^\$2[aby]\$\d{2}\$/.test(user.password);
+  let passwordValid = false;
+
+  if (isBcryptHash) {
+    passwordValid = await bcrypt.compare(password, user.password);
+  } else {
+    passwordValid = password.length > 0 && user.password === password;
+    if (passwordValid) {
+      try {
+        await prisma.adminUser.update({
+          where: { id: user.id },
+          data: { password: await bcrypt.hash(password, 12) },
+        });
+      } catch {
+        // Non-blocking: the user can still sign in; the hash is upgraded next time
+      }
+    }
+  }
+
+  if (!passwordValid) {
     return { success: false };
   }
 

@@ -7,6 +7,7 @@ import { formatPrice, formatDateTime } from "@/lib/utils";
 import ClearCartOnSuccess from "@/components/checkout/ClearCartOnSuccess";
 import OrderStatusPoller from "@/components/checkout/OrderStatusPoller";
 import { markOrderPaid } from "@/lib/orders/markOrderPaid";
+import { CheckIcon } from "@/components/ui/ShopIcons";
 
 export const metadata: Metadata = {
   title: "Commande confirmée | Luxe Hair Paris",
@@ -82,8 +83,8 @@ async function OrderSuccessContent({
       {order && <OrderStatusPoller currentStatus={order.status} />}
 
       {/* Success Icon */}
-      <div className="w-20 h-20 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl shadow-inner">
-        ✓
+      <div className="w-20 h-20 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+        <CheckIcon className="w-9 h-9" />
       </div>
 
       <span className="text-xs font-semibold tracking-widest uppercase text-gold">

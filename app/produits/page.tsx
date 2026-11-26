@@ -4,6 +4,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/products/ProductCard";
 import ProductFilters from "@/components/products/ProductFilters";
+import { SearchIcon } from "@/components/ui/ShopIcons";
 import type { Prisma } from "@prisma/client";
 
 export const metadata: Metadata = {
@@ -212,8 +213,8 @@ async function CatalogueContent({
         <div className="flex-1 w-full">
           {products.length === 0 ? (
             <div className="card p-12 text-center bg-surface border-dashed border-2 border-border/80">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-beige flex items-center justify-center text-brown text-2xl">
-                🔍
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-beige flex items-center justify-center text-gold-dark">
+                <SearchIcon className="w-7 h-7" />
               </div>
               <h2 className="font-heading text-xl font-bold text-brown mb-2">
                 Aucun produit trouvé

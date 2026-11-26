@@ -3,7 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import { getColorSwatch } from "@/lib/color-swatches";
 import { useCartStore } from "@/lib/cart-store";
+import {
+  CheckIcon,
+  LockIcon,
+  PackageIcon,
+  ReturnIcon,
+} from "@/components/ui/ShopIcons";
 import type { ProductVariant } from "@prisma/client";
 
 interface ProductOrderBoxProps {
@@ -137,32 +144,64 @@ export default function ProductOrderBox({
         </div>
       )}
 
-      {/* Color selector */}
+      {/* Color selector — viewable swatches */}
       {colors.length > 0 && (
         <div>
-          <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center justify-between mb-3">
             <label className="text-xs font-bold uppercase tracking-wider text-brown">
               Teinte / Nuance :
             </label>
-            <span className="text-sm font-semibold text-gold">
+            <span className="flex items-center gap-2 text-sm font-semibold text-gold">
+              {selectedColor && (
+                <span
+                  className="h-4 w-4 rounded-full border border-border/80 shadow-inner"
+                  style={{ background: getColorSwatch(selectedColor).background }}
+                  aria-hidden
+                />
+              )}
               {selectedColor || "Standard"}
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             {colors.map((color) => {
               const active = selectedColor === color;
+              const swatch = getColorSwatch(color);
+              const hasStock = variants.some(
+                (v) => v.color === color && v.stock > 0
+              );
+
               return (
                 <button
                   key={color}
+                  type="button"
                   onClick={() => setSelectedColor(color)}
-                  className={`px-3.5 py-2 text-xs font-medium rounded-lg border transition-all cursor-pointer flex items-center gap-2 ${
+                  aria-label={`Teinte ${color}${hasStock ? "" : " — rupture"}`}
+                  aria-pressed={active}
+                  title={hasStock ? color : `${color} (rupture)`}
+                  className={`group relative h-10 w-10 rounded-full border transition-all duration-200 cursor-pointer ${
                     active
-                      ? "bg-brown text-white border-brown shadow-sm"
-                      : "bg-surface text-charcoal border-border hover:border-gold"
-                  }`}
+                      ? "border-brown ring-2 ring-gold ring-offset-2 ring-offset-surface scale-105"
+                      : "border-border/90 hover:border-gold hover:scale-105"
+                  } ${hasStock ? "" : "opacity-50"}`}
+                  style={{ background: swatch.background }}
                 >
-                  <span>{color}</span>
-                  {active && <span>✓</span>}
+                  {active && (
+                    <CheckIcon
+                      className={`absolute inset-0 m-auto h-4 w-4 ${
+                        swatch.isLight ? "text-brown" : "text-white"
+                      }`}
+                    />
+                  )}
+                  {!hasStock && (
+                    <span
+                      className="pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(to top left, transparent calc(50% - 0.5px), #fefcf9 calc(50% - 0.5px), #fefcf9 calc(50% + 0.5px), transparent calc(50% + 0.5px))",
+                      }}
+                      aria-hidden
+                    />
+                  )}
                 </button>
               );
             })}
@@ -238,7 +277,10 @@ export default function ProductOrderBox({
         {/* Notification pill after adding */}
         {justAdded && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800 animate-fadeIn">
-            <span>✓ Produit ajouté avec succès.</span>
+            <span className="flex items-center gap-1.5 text-emerald-800">
+              <CheckIcon className="w-3.5 h-3.5" />
+              Produit ajouté avec succès.
+            </span>
             <Link href="/panier" className="font-bold underline hover:text-emerald-950">
               Voir mon panier &rarr;
             </Link>
@@ -249,15 +291,15 @@ export default function ProductOrderBox({
       {/* Trust & Reassurance Badges */}
       <div className="pt-4 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-muted">
         <div className="flex items-center gap-2">
-          <span className="text-gold text-base">🔒</span>
+          <LockIcon className="w-4 h-4 text-gold shrink-0" />
           <span>Paiement sécurisé SSL & Stripe</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gold text-base">📦</span>
+          <PackageIcon className="w-4 h-4 text-gold shrink-0" />
           <span>Expédition en 24 à 48h</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gold text-base">↩️</span>
+          <ReturnIcon className="w-4 h-4 text-gold shrink-0" />
           <span>14 jours pour changer d&apos;avis</span>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ReturnIcon, TruckIcon } from "@/components/ui/ShopIcons";
 
 interface ProductTabsProps {
   description: string;
@@ -108,7 +109,10 @@ export default function ProductTabs({ description }: ProductTabsProps) {
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
               <div className="p-4 bg-beige/40 rounded-xl border border-border">
-                <h5 className="font-bold text-brown mb-2 text-sm">🚚 Livraison en France métropolitaine</h5>
+                <h5 className="font-bold text-brown mb-2 text-sm flex items-center gap-2">
+                  <TruckIcon className="w-4 h-4 text-gold shrink-0" />
+                  Livraison en France métropolitaine
+                </h5>
                 <ul className="space-y-1.5 text-xs text-muted">
                   <li>• Expédition rapide sous 24 à 48 heures ouvrées</li>
                   <li>• Livraison offerte à partir de 150 € d&apos;achat</li>
@@ -117,7 +121,10 @@ export default function ProductTabs({ description }: ProductTabsProps) {
                 </ul>
               </div>
               <div className="p-4 bg-beige/40 rounded-xl border border-border">
-                <h5 className="font-bold text-brown mb-2 text-sm">🔄 Droit de rétractation (14 jours)</h5>
+                <h5 className="font-bold text-brown mb-2 text-sm flex items-center gap-2">
+                  <ReturnIcon className="w-4 h-4 text-gold shrink-0" />
+                  Droit de rétractation (14 jours)
+                </h5>
                 <ul className="space-y-1.5 text-xs text-muted">
                   <li>• 14 jours francs pour exercer votre droit de rétractation</li>
                   <li>• L&apos;emballage et le scellé d&apos;hygiène doivent être intacts</li>

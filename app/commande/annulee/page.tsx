@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { cancelPendingOrder } from "@/lib/orders/markOrderPaid";
+import { CardIcon } from "@/components/ui/ShopIcons";
 
 export const metadata: Metadata = {
   title: "Paiement non finalisé | Luxe Hair Paris",
@@ -41,8 +42,8 @@ async function OrderCancelContent({
   return (
     <div className="card bg-surface p-8 sm:p-12 shadow-sm border border-border">
       {/* Cancel Icon */}
-      <div className="w-16 h-16 bg-beige rounded-full flex items-center justify-center mx-auto mb-6 text-2xl text-brown">
-        💳
+      <div className="w-16 h-16 bg-beige rounded-full flex items-center justify-center mx-auto mb-6 text-brown">
+        <CardIcon className="w-7 h-7" />
       </div>
 
       <span className="text-xs font-semibold tracking-widest uppercase text-muted">

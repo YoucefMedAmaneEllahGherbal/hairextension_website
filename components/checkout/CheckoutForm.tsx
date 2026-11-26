@@ -13,6 +13,12 @@ import {
 } from "@/lib/validations/checkout";
 import { formatPrice } from "@/lib/utils";
 import { calculateShippingInCents } from "@/lib/shipping";
+import {
+  HairStrandIcon,
+  LockIcon,
+  PackageIcon,
+  ReturnIcon,
+} from "@/components/ui/ShopIcons";
 
 const emptySubscribe = () => () => {};
 
@@ -373,7 +379,10 @@ export default function CheckoutForm() {
                 </>
               ) : (
                 <>
-                  <span>🔒 Payer {formatPrice(totalInCents)} TTC</span>
+                  <span className="flex items-center gap-2">
+                    <LockIcon className="w-4 h-4 shrink-0" />
+                    Payer {formatPrice(totalInCents)} TTC
+                  </span>
                   <span className="text-xs font-normal opacity-90">&rarr;</span>
                 </>
               )}
@@ -413,8 +422,8 @@ export default function CheckoutForm() {
                     className="object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-muted">
-                    ✨
+                  <div className="w-full h-full flex items-center justify-center text-muted">
+                    <HairStrandIcon className="w-5 h-5" />
                   </div>
                 )}
                 <span className="absolute -top-1 -right-1 bg-brown text-white text-[0.65rem] font-bold rounded-full h-4 w-4 flex items-center justify-center">
@@ -472,15 +481,15 @@ export default function CheckoutForm() {
         {/* Reassurance Badges */}
         <div className="pt-4 border-t border-border space-y-2 text-xs text-muted">
           <div className="flex items-center gap-2">
-            <span className="text-gold">🔒</span>
+            <LockIcon className="w-4 h-4 text-gold shrink-0" />
             <span>Protocole 3D-Secure & cryptage TLS 256 bits</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gold">📦</span>
+            <PackageIcon className="w-4 h-4 text-gold shrink-0" />
             <span>Expédition soignée depuis nos ateliers en France</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gold">↩️</span>
+            <ReturnIcon className="w-4 h-4 text-gold shrink-0" />
             <span>14 jours pour changer d&apos;avis après réception</span>
           </div>
         </div>

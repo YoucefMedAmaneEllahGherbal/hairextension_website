@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { CheckIcon } from "@/components/ui/ShopIcons";
+import { getColorSwatch } from "@/lib/color-swatches";
 
 interface FilterOption {
   slug: string;
@@ -160,8 +162,15 @@ export default function ProductFilters({
                       : "text-charcoal hover:bg-beige"
                   }`}
                 >
-                  <span>{color}</span>
-                  {active && <span>✓</span>}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      style={{ background: getColorSwatch(color).background }}
+                      aria-hidden
+                    />
+                    <span className="truncate">{color}</span>
+                  </span>
+                  {active && <CheckIcon className="w-3.5 h-3.5 shrink-0" />}
                 </button>
               );
             })}

@@ -3,6 +3,8 @@ import HeroBanner from "@/components/home/HeroBanner";
 import TrustBadges from "@/components/home/TrustBadges";
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import CategoryGrid from "@/components/home/CategoryGrid";
+import PromoBanner from "@/components/home/PromoBanner";
+import Testimonials from "@/components/home/Testimonials";
 import WhyUs from "@/components/home/WhyUs";
 import { prisma } from "@/lib/prisma";
 
@@ -24,7 +26,7 @@ async function getFeaturedProducts() {
     where: { featured: true, active: true, archived: false },
     include: {
       images: { orderBy: { position: "asc" }, take: 1 },
-      variants: { orderBy: { priceInCents: "asc" }, take: 1 },
+      variants: { orderBy: { priceInCents: "asc" } },
     },
     take: 4,
   });
@@ -51,6 +53,8 @@ export default async function HomePage() {
       <TrustBadges />
       <FeaturedProducts products={featuredProducts} />
       <CategoryGrid categories={categories} />
+      <PromoBanner />
+      <Testimonials />
       <WhyUs />
     </>
   );

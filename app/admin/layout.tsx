@@ -23,13 +23,9 @@ export default async function AdminLayout({
 }) {
   const session = await getAdminSession();
 
-  // If unauthenticated (e.g. login page), render simple container
+  // If unauthenticated (e.g. login page), let the page own its layout
   if (!session) {
-    return (
-      <div className="min-h-screen bg-[#1C1917] text-[#FDFBF7] flex flex-col justify-center">
-        {children}
-      </div>
-    );
+    return <div className="flex-1 flex flex-col">{children}</div>;
   }
 
   return (

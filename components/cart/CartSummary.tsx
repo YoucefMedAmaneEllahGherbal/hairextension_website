@@ -7,6 +7,7 @@ import {
   FREE_SHIPPING_THRESHOLD_CENTS,
 } from "@/lib/utils";
 import { useCartStore } from "@/lib/cart-store";
+import { CheckIcon, LockIcon, PackageIcon, ShieldCheckIcon } from "@/components/ui/ShopIcons";
 
 export default function CartSummary() {
   const subtotalInCents = useCartStore((s) => s.subtotalInCents());
@@ -34,8 +35,9 @@ export default function CartSummary() {
         <div className="flex items-center justify-between text-xs font-semibold text-brown">
           <span>
             {isFreeShipping ? (
-              <span className="text-emerald-700 font-bold">
-                ✓ Félicitations ! Vous bénéficiez de la livraison offerte
+              <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
+                <CheckIcon className="w-3.5 h-3.5 shrink-0" />
+                Félicitations ! Vous bénéficiez de la livraison offerte
               </span>
             ) : (
               <span>
@@ -107,15 +109,15 @@ export default function CartSummary() {
       {/* Reassurance */}
       <div className="pt-4 border-t border-border space-y-2.5 text-xs text-muted">
         <div className="flex items-center gap-2">
-          <span className="text-gold">🔒</span>
+          <LockIcon className="w-4 h-4 text-gold shrink-0" />
           <span>Paiement sécurisé crypté SSL via Stripe</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gold">📦</span>
+          <PackageIcon className="w-4 h-4 text-gold shrink-0" />
           <span>Colissimo suivi remis contre signature</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gold">🛡️</span>
+          <ShieldCheckIcon className="w-4 h-4 text-gold shrink-0" />
           <span>Garantie 100 % satisfait ou remboursé sous 14 jours</span>
         </div>
       </div>

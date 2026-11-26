@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { shopConfig } from "@/lib/shop-config";
+import { LockIcon } from "@/components/ui/ShopIcons";
 import ManageCookiesButton from "./ManageCookiesButton";
 
 const footerLinks = {
@@ -188,10 +189,21 @@ export default function Footer() {
           <p className="text-xs text-cream/50">
             © 2026 {shopConfig.name}. Tous droits réservés.
           </p>
-          <p className="text-xs text-cream/50">
-            Paiement sécurisé par{" "}
-            <span className="text-cream/70 font-medium">Stripe</span>
-          </p>
+          <div className="flex items-center gap-3 text-xs text-cream/50">
+            <p>
+              Paiement sécurisé par{" "}
+              <span className="text-cream/70 font-medium">Stripe</span>
+            </p>
+            <span className="w-px h-3 bg-cream/20" aria-hidden />
+            <Link
+              href="/admin/login"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-gold"
+              rel="nofollow"
+            >
+              <LockIcon className="w-3 h-3" />
+              Espace administrateur
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { shopConfig } from "@/lib/shop-config";
+import { AlertIcon } from "@/components/ui/ShopIcons";
 
 export const metadata: Metadata = {
   title: `Retours & Remboursements | ${shopConfig.name}`,
@@ -56,8 +57,9 @@ export default function RetoursRemboursementsPage() {
             2. Condition essentielle d&apos;hygiène (Cheveux naturels &amp; Perruques)
           </h2>
           <div className="p-4 bg-amber-50 border-l-4 border-amber-500 rounded-r-lg space-y-2 text-xs leading-relaxed">
-            <p className="font-bold text-amber-900">
-              ⚠️ RÈGLE SANITAIRE &amp; D&apos;HYGIÈNE STRICTE :
+            <p className="flex items-center gap-2 font-bold text-amber-900">
+              <AlertIcon className="w-4 h-4 shrink-0 text-amber-600" />
+              RÈGLE SANITAIRE &amp; D&apos;HYGIÈNE STRICTE :
             </p>
             <p className="text-amber-800">
               Conformément à l&apos;article L.221-28 5° du Code de la consommation, les produits capillaires (extensions clip-in, extensions adhésives, perruques, volumateurs) constituent des articles d&apos;hygiène intime.

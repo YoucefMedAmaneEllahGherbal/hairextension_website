@@ -22,6 +22,16 @@ export default function AdminNavLinks({
       exact: true,
     },
     {
+      href: "/admin/finances",
+      label: "Finances",
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 20h18M7 20V11m5 9V5m5 15v-7" />
+        </svg>
+      ),
+      exact: false,
+    },
+    {
       href: "/admin/commandes",
       label: "Commandes",
       icon: (
@@ -55,7 +65,7 @@ export default function AdminNavLinks({
   ];
 
   return (
-    <nav className="p-4 space-y-1.5" aria-label="Navigation administration">
+    <nav className="p-4 space-y-1" aria-label="Navigation administration">
       {links.map((link) => {
         const isActive = link.exact
           ? pathname === link.href
@@ -65,7 +75,7 @@ export default function AdminNavLinks({
           <Link
             key={link.href}
             href={link.href}
-            className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center justify-between px-3.5 py-3 rounded-lg text-[0.9rem] font-medium transition-colors ${
               isActive
                 ? "bg-[#C5A265] text-[#1C1917] font-semibold shadow-sm"
                 : "text-[#D6D3D1] hover:bg-[#3C3530] hover:text-white"
