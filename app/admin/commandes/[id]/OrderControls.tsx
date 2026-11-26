@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { OrderStatus } from "@prisma/client";
+import type { OrderStatus } from "@prisma/client";
 import {
   updateStatusAction,
   toggleNeedsAttentionAction,
@@ -47,7 +47,7 @@ export default function OrderControls({
     e.preventDefault();
     startTransition(async () => {
       const formData = new FormData();
-      formData.set("nextStatus", OrderStatus.EXPEDIEE);
+      formData.set("nextStatus", "EXPEDIEE");
       formData.set("carrier", carrier);
       formData.set("trackingNumber", trackingNumber);
       const res = await updateStatusAction(orderId, formData);
@@ -187,9 +187,9 @@ export default function OrderControls({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* PAYEE -> EN_PREPARATION */}
-          {currentStatus === OrderStatus.PAYEE && (
+          {currentStatus === "PAYEE" && (
             <button
-              onClick={() => handleSimpleStatusChange(OrderStatus.EN_PREPARATION)}
+              onClick={() => handleSimpleStatusChange("EN_PREPARATION")}
               disabled={isPending}
               className="bg-amber-600 hover:bg-amber-700 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors disabled:opacity-50"
             >
@@ -198,7 +198,7 @@ export default function OrderControls({
           )}
 
           {/* EN_PREPARATION -> EXPEDIEE */}
-          {currentStatus === OrderStatus.EN_PREPARATION && (
+          {currentStatus === "EN_PREPARATION" && (
             <button
               onClick={() => setShowShipModal(true)}
               disabled={isPending}
@@ -209,9 +209,9 @@ export default function OrderControls({
           )}
 
           {/* EXPEDIEE -> LIVREE */}
-          {currentStatus === OrderStatus.EXPEDIEE && (
+          {currentStatus === "EXPEDIEE" && (
             <button
-              onClick={() => handleSimpleStatusChange(OrderStatus.LIVREE)}
+              onClick={() => handleSimpleStatusChange("LIVREE")}
               disabled={isPending}
               className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors disabled:opacity-50"
             >
@@ -220,10 +220,9 @@ export default function OrderControls({
           )}
 
           {/* Can cancel if not delivered or cancelled */}
-          {currentStatus !== OrderStatus.LIVREE &&
-            currentStatus !== OrderStatus.ANNULEE && (
+          {currentStatus !== "LIVREE" && currentStatus !== "ANNULEE" && (
               <button
-                onClick={() => handleSimpleStatusChange(OrderStatus.ANNULEE)}
+                onClick={() => handleSimpleStatusChange("ANNULEE")}
                 disabled={isPending}
                 className="bg-stone-100 hover:bg-red-50 text-stone-700 hover:text-red-700 border border-stone-200 text-xs px-3 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
               >
